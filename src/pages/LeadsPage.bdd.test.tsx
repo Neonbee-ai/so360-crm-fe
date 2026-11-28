@@ -605,7 +605,7 @@ describe('LeadsPage — saved views (backend)', () => {
 
       await user.click(screen.getByTestId('filters-button'));
       await user.click(screen.getByText(/add condition/i));
-      const rule = screen.getByTestId('filter-rule');
+      const rule = document.querySelector('[data-slot="condition-rule"]')!;
       fireEvent.change(rule.querySelector('input[aria-label="Value"]')!, { target: { value: 'Beta' } });
       await user.click(screen.getAllByText(/^apply/i)[0]);
 

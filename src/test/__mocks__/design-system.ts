@@ -157,11 +157,21 @@ export const useConfirm = () => [mockConfirm, null] as const;
 
 
 // ListFilters stub — quick fields inline, `Filters · N` button toggles a drawer with all fields, chips for applied values.
+export const isConditionGroup = (v: any) => !!v && typeof v === 'object' && Array.isArray(v.children) && typeof v.combinator === 'string';
+export const countConditions = (g: any): number => (g?.children ?? []).reduce((n: number, c: any) => n + (isConditionGroup(c) ? countConditions(c) : 1), 0);
 const lfActive = (v: any) => v != null && v !== '' && v !== false && !(Array.isArray(v) && v.length === 0) && !(typeof v === 'object' && !Array.isArray(v) && !Object.values(v).some((x) => x != null && x !== ''));
 const lfControl = (f: any, values: any, onChange: (v: any) => void, setOne: (k: string, v: any) => void) => {
   const v = values[f.key];
   const name = `filter-${f.key}`;
   if (f.type === 'custom') return React.createElement('div', { key: f.key, 'data-testid': name }, f.render?.(v, (n: any) => setOne(f.key, n)));
+  if (f.type === 'conditions') {
+    const group = isConditionGroup(v) ? v : { combinator: 'and', children: [] };
+    const first = (f.conditionFields ?? [])[0];
+    return React.createElement('div', { key: f.key, 'data-testid': name },
+      group.children.map((c: any, i: number) => React.createElement('div', { key: i, 'data-slot': 'condition-rule' },
+        React.createElement('input', { 'aria-label': 'Value', value: c.value ?? '', onChange: (e: any) => setOne(f.key, { ...group, children: group.children.map((x: any, j: number) => (j === i ? { ...x, value: e.target.value } : x)) }) }))),
+      React.createElement('button', { type: 'button', onClick: () => setOne(f.key, { ...group, children: [...group.children, { field: first?.key ?? '', operator: 'contains', value: '' }] }) }, 'Add condition'));
+  }
   if (f.type === 'select')
     return React.createElement('select', { key: f.key, 'aria-label': f.label, 'data-testid': name, value: typeof v === 'string' ? v : (typeof f.default === 'string' ? f.default : ''), onChange: (e: any) => setOne(f.key, e.target.value || null) },
       f.default === undefined ? React.createElement('option', { value: '' }, f.label) : null, (f.options ?? []).map((o: any) => React.createElement('option', { key: o.value, value: o.value, 'data-count': o.count }, o.label)));

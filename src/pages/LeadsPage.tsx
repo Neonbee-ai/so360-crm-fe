@@ -24,7 +24,8 @@ import { Lead, User } from '../types/crm';
 import { useCrmFeatureFlag, RE_FLAGS } from '../hooks/useCrmFeatureFlag';
 import { LeadsDataGrid, GridContext } from '../components/leads/LeadsDataGrid';
 import { withResolvedOwner } from '../utils/resolveLeadOwner';
-import { countActiveRules, type FilterGroup } from '../components/leads/leadFilterModel';
+import { conditionsToFilter, leadConditionFields } from '../components/leads/leadConditionAdapter';
+import { crmDatePresets, keyForRange, rangeForKey, type CrmRangeKey } from '../utils/crmDateRangePresets';
 import { buildLeadsQuery, DEFAULT_FILTERS, UNASSIGNED_OWNER, type FilterState } from './leadsListQuery';
 import { leadsToCsv, downloadCsv } from '../components/leads/leadsCsv';
 import { useNotify, useActivity, useShellBridge, useQuota, useSandboxLimit } from '@so360/shell-context';
@@ -36,20 +37,24 @@ import { useCanExport } from '../hooks/useCanExport';
 import { exportService } from '../services/exportService';
 import { usePersistedState, useListScrollRestore } from '../hooks/useListViewState';
 import { exportPageActions } from '../utils/exportPageActions';
-import { QuotaGate, Skeleton, toast, ListPageTemplate, Button, SearchInput, EmptyState, Pagination, ConfirmDialog, TextField, Modal, IconButton } from '@so360/design-system';
-import type { FilterValues, ListFilterConfig } from '@so360/design-system';
+import { QuotaGate, toast, countConditions, isConditionGroup, ListPageTemplate, Button, SearchInput, EmptyState, Pagination, ConfirmDialog, TextField, Modal, IconButton } from '@so360/design-system';
+import type { ConditionGroup, FilterValues, ListFilterConfig } from '@so360/design-system';
 
 // Heavy, on-demand UI: each chunk is fetched only when the user opens it.
 const CreateLeadModal = lazy(() => import('../components/leads/CreateLeadModal').then((m) => ({ default: m.CreateLeadModal })));
 const ImportHub = lazy(() => import('../components/import/ImportHub').then((m) => ({ default: m.ImportHub })));
 const LeadDetailPanel = lazy(() => import('../components/leads/LeadDetailPanel').then((m) => ({ default: m.LeadDetailPanel })));
-const LeadFilterBuilder = lazy(() => import('../components/leads/LeadFilterBuilder'));
 
 // ─── Saved views (lightweight local version) ──────────────────────────────────
 
 
 
 
+const LEAD_RANGE_KEYS: CrmRangeKey[] = ['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month'];
+/** Page state name per preset: `buildLeadsQuery` turns each into the same `date_range` API param as before. */
+const LEAD_RANGE_NAMES: Partial<Record<CrmRangeKey, string>> = {
+  today: 'Today', yesterday: 'Yesterday', this_week: 'This Week', last_week: 'Last Week', this_month: 'This Month', last_month: 'Last Month',
+};
 const SAVED_VIEWS_KEY = 'crm_leads_saved_views_v1';
 
 interface SavedFilterView {
@@ -158,7 +163,9 @@ const LeadsPage = () => {
   // fetchInitialData list governs. Non-null triggers a server-side refetch via
   // getLeadsPaged so nested AND/OR filters run against the whole dataset, not
   // just the currently-loaded page.
-  const [advancedFilter, setAdvancedFilter] = useState<FilterGroup | null>(null);
+  // Advanced AND/OR rules live in the Filters drawer (DS `conditions` field); `advancedFilter` is the cleaned tree sent to the API.
+  const [advancedConditions, setAdvancedConditions] = useState<ConditionGroup | null>(null);
+  const advancedFilter = useMemo(() => conditionsToFilter(advancedConditions), [advancedConditions]);
 
   // Filters — persisted so opening a lead and coming back keeps the list the
   // user built rather than resetting to every-lead, page 1.
@@ -302,16 +309,6 @@ const LeadsPage = () => {
       .catch(() => { if (!cancelled) setStatusCounts({}); });
     return () => { cancelled = true; };
   }, [leadsQuery, stageNamesKey, reloadKey]);
-
-  const handleApplyAdvancedFilter = useCallback((tree: FilterGroup | null) => {
-    setCurrentPage(1);
-    if (tree) {
-      setAdvancedFilter(tree);
-    } else if (advancedFilter) {
-      // Cleared an active advanced filter — fall back to the standard list.
-      setAdvancedFilter(null);
-    }
-  }, [advancedFilter]);
 
   // Filtering/paging happen on the server; `leads` already is the filtered page.
   const sandboxTotal = isSandboxMode ? Math.min(total, sandboxEntryLimit) : total;
@@ -650,6 +647,14 @@ const LeadsPage = () => {
   const ownerScope: 'all' | 'mine' | 'unassigned' =
     filters.owner === UNASSIGNED_OWNER ? 'unassigned' : shell?.user?.id && filters.owner === shell.user.id ? 'mine' : 'all';
 
+  // One date range: a preset maps back to the page's named range (same `date_range` API param), anything else is a custom range.
+  const presetKeyOfName = LEAD_RANGE_KEYS.find((k) => LEAD_RANGE_NAMES[k] === filters.dateRange);
+  const dateRangeValue = presetKeyOfName
+    ? rangeForKey(presetKeyOfName)
+    : filters.customDateStart || filters.customDateEnd
+      ? { start: filters.customDateStart, end: filters.customDateEnd }
+      : null;
+
   const leadFilterConfig: ListFilterConfig = {
     fields: [
       {
@@ -662,38 +667,24 @@ const LeadsPage = () => {
       },
       { key: 'status', label: 'Status', type: 'select', options: leadStages.map((st) => ({ value: st.name, label: st.name, ...(st.name in statusCounts ? { count: statusCounts[st.name] } : {}) })) },
       { key: 'owner', label: 'Owner', type: 'select', options: [{ value: UNASSIGNED_OWNER, label: 'Unassigned' }, ...users.map((u) => ({ value: u.id, label: u.full_name }))] },
-      // TODO(comb-audit): needs DS daterange `presets` (one daterange field replaces the dateRange select + customDates pair)
-      {
-        key: 'dateRange', label: 'Date range', type: 'select',
-        options: ['Today', 'Yesterday', 'This Week', 'Last Week', 'This Month', 'Last Month', 'Custom'].map((v) => ({ value: v, label: v === 'Custom' ? 'Custom Range' : v })),
-      },
-      { key: 'customDates', label: 'Custom dates', type: 'daterange' },
+      { key: 'dateRange', label: 'Date range', type: 'daterange', presets: crmDatePresets(LEAD_RANGE_KEYS) },
       { key: 'creator', label: 'Created by', type: 'select', options: users.map((u) => ({ value: u.id, label: u.full_name })) },
       ...(ratingEnabled && ratings.length > 0 ? [{ key: 'rating', label: 'Rating', type: 'select' as const, options: ratings.map((r) => ({ value: r.id, label: r.label })) }] : []),
-      // TODO(comb-audit): needs DS drawer field type `conditions` (replaces this custom field that renders LeadFilterBuilder with its own Apply)
-      {
-        key: 'advanced', label: 'Advanced', type: 'custom',
-        formatValue: () => `Advanced (${advancedFilter ? countActiveRules(advancedFilter) : 0})`,
-        render: () => (
-          <Suspense fallback={<Skeleton variant="rect" />}>
-            <LeadFilterBuilder value={advancedFilter} onApply={handleApplyAdvancedFilter} onClose={() => undefined} includeAttribution={canFilterAttribution} />
-          </Suspense>
-        ),
-      },
+      { key: 'advanced', label: 'Advanced filters', type: 'conditions', conditionFields: leadConditionFields(canFilterAttribution) },
     ],
     values: {
       ...(ownerScope !== 'all' ? { scope: ownerScope } : {}),
       ...(filters.status !== 'All' ? { status: filters.status } : {}),
       ...(filters.owner !== 'All' ? { owner: filters.owner } : {}),
-      ...(filters.dateRange !== 'All' ? { dateRange: filters.dateRange } : {}),
-      ...(filters.customDateStart || filters.customDateEnd ? { customDates: { start: filters.customDateStart, end: filters.customDateEnd } } : {}),
+      ...(dateRangeValue ? { dateRange: dateRangeValue } : {}),
       ...(filters.creator !== 'All' ? { creator: filters.creator } : {}),
       ...(filters.rating !== 'All' ? { rating: filters.rating } : {}),
-      ...(advancedFilter ? { advanced: 'on' } : {}),
+      ...(advancedConditions && countConditions(advancedConditions) > 0 ? { advanced: advancedConditions } : {}),
     } as FilterValues,
     onChange: (next: FilterValues) => {
-      if (advancedFilter && !next.advanced) setAdvancedFilter(null);
-      const cd = next.customDates as { start?: string; end?: string } | null | undefined;
+      setAdvancedConditions(isConditionGroup(next.advanced) && countConditions(next.advanced) > 0 ? next.advanced : null);
+      const cd = next.dateRange as { start?: string; end?: string } | null | undefined;
+      const presetKey = cd && (cd.start || cd.end) ? keyForRange(cd, LEAD_RANGE_KEYS) : null;
       const nextScope = ((next.scope as string) || 'all') as 'all' | 'mine' | 'unassigned';
       const scopeChanged = nextScope !== ownerScope;
       setFilters((prev) => ({
@@ -704,14 +695,14 @@ const LeadsPage = () => {
           : ((next.owner as string) || 'All'),
         creator: (next.creator as string) || 'All',
         rating: (next.rating as string) || 'All',
-        customDateStart: cd?.start ?? '',
-        customDateEnd: cd?.end ?? '',
-        dateRange: cd && (cd.start || cd.end) ? 'Custom' : ((next.dateRange as string) || 'All'),
+        customDateStart: presetKey ? '' : cd?.start ?? '',
+        customDateEnd: presetKey ? '' : cd?.end ?? '',
+        dateRange: presetKey ? LEAD_RANGE_NAMES[presetKey] as string : cd && (cd.start || cd.end) ? 'Custom' : 'All',
       }));
       setCurrentPage(1);
       setActiveViewId(null);
     },
-    onClear: clearFilters,
+    onClear: () => { clearFilters(); setAdvancedConditions(null); },
   };
 
   const hasLeads = leads.length > 0;

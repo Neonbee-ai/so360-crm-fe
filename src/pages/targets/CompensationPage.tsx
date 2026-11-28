@@ -165,7 +165,7 @@ export default function CompensationPage() {
     <DashboardPageTemplate
       trail={[{ label: 'Targets', to: '/crm/targets' }]}
       title="Compensation"
-      meta={{ kind: 'status', tone: 'warning', label: 'For manager review only. No payroll or payment action is taken.' }}
+      description="For manager review only. No payroll or payment action is taken."
       primaryAction={{
           id: 'new-rule',
           label: 'New rule',
@@ -188,15 +188,14 @@ export default function CompensationPage() {
             ),
             formatValue: () => 'Person selected',
           },
-          // TODO(comb-audit): needs DS drawer `daterange` with `presets` (replaces the From / To date pair) and description/meta into the ⓘ
-          { key: 'from', label: 'From', type: 'date' },
-          { key: 'to', label: 'To', type: 'date' },
+          { key: 'period', label: 'Period', type: 'daterange', presets: true },
         ],
-        values: { ...(personId ? { person: personId } : {}), ...(periodStart ? { from: periodStart } : {}), ...(periodEnd ? { to: periodEnd } : {}) },
+        values: { ...(personId ? { person: personId } : {}), ...(periodStart || periodEnd ? { period: { start: periodStart, end: periodEnd } } : {}) },
         onChange: (next) => {
           setPersonId((next.person as string) || '');
-          setPeriodStart((next.from as string) || '');
-          setPeriodEnd((next.to as string) || '');
+          const period = next.period as { start?: string; end?: string } | null | undefined;
+          setPeriodStart(period?.start || '');
+          setPeriodEnd(period?.end || '');
         },
         onClear: () => { setPersonId(''); setPeriodStart(''); setPeriodEnd(''); },
       }}
