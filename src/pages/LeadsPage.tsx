@@ -25,6 +25,7 @@ import { useCrmFeatureFlag, RE_FLAGS } from '../hooks/useCrmFeatureFlag';
 import { LeadsDataGrid, GridContext } from '../components/leads/LeadsDataGrid';
 import { withResolvedOwner } from '../utils/resolveLeadOwner';
 import { conditionsToFilter, leadConditionFields } from '../components/leads/leadConditionAdapter';
+import { useDebouncedConditions } from '../components/leads/useDebouncedConditions';
 import { crmDatePresets, keyForRange, rangeForKey, type CrmRangeKey } from '../utils/crmDateRangePresets';
 import { buildLeadsQuery, DEFAULT_FILTERS, UNASSIGNED_OWNER, type FilterState } from './leadsListQuery';
 import { leadsToCsv, downloadCsv } from '../components/leads/leadsCsv';
@@ -165,7 +166,9 @@ const LeadsPage = () => {
   // just the currently-loaded page.
   // Advanced AND/OR rules live in the Filters drawer (DS `conditions` field); `advancedFilter` is the cleaned tree sent to the API.
   const [advancedConditions, setAdvancedConditions] = useState<ConditionGroup | null>(null);
-  const advancedFilter = useMemo(() => conditionsToFilter(advancedConditions), [advancedConditions]);
+  // Typing in the conditions drawer must not hit the API per keystroke: the query follows a 300ms-debounced copy (other filters stay immediate).
+  const queryConditions = useDebouncedConditions(advancedConditions);
+  const advancedFilter = useMemo(() => conditionsToFilter(queryConditions), [queryConditions]);
 
   // Filters — persisted so opening a lead and coming back keeps the list the
   // user built rather than resetting to every-lead, page 1.
@@ -679,10 +682,10 @@ const LeadsPage = () => {
       ...(dateRangeValue ? { dateRange: dateRangeValue } : {}),
       ...(filters.creator !== 'All' ? { creator: filters.creator } : {}),
       ...(filters.rating !== 'All' ? { rating: filters.rating } : {}),
-      ...(advancedConditions && countConditions(advancedConditions) > 0 ? { advanced: advancedConditions } : {}),
+      ...(advancedConditions ? { advanced: advancedConditions } : {}),
     } as FilterValues,
     onChange: (next: FilterValues) => {
-      setAdvancedConditions(isConditionGroup(next.advanced) && countConditions(next.advanced) > 0 ? next.advanced : null);
+      setAdvancedConditions(isConditionGroup(next.advanced) ? next.advanced : null);
       const cd = next.dateRange as { start?: string; end?: string } | null | undefined;
       const presetKey = cd && (cd.start || cd.end) ? keyForRange(cd, LEAD_RANGE_KEYS) : null;
       const nextScope = ((next.scope as string) || 'all') as 'all' | 'mine' | 'unassigned';
@@ -706,7 +709,7 @@ const LeadsPage = () => {
   };
 
   const hasLeads = leads.length > 0;
-  const anyFilter = hasActiveFilters || !!advancedFilter;
+  const anyFilter = hasActiveFilters || (!!advancedConditions && countConditions(advancedConditions) > 0);
   const isFilteredEmpty = !isLoading && !error && !hasLeads && anyFilter;
   const isTrulyEmpty = !isLoading && !error && !hasLeads && !anyFilter;
 
