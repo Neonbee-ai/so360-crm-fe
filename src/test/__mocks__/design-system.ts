@@ -374,7 +374,9 @@ const mirrorQuota = (q: any) => {
 /** PageContainer: aria-busy + the ONE sr-only "Loading…" status while a template is loading. */
 const mirrorStatus = (loading: any) => (loading ? mkEl('span', { role: 'status', 'data-testid': 'page-loading-status', className: 'sr-only' }, 'Loading…') : null);
 /** List KPI strip: `kpisCollapsible` starts closed unless `defaultOpen`; the "KPIs" toggle opens it. */
-const KpiRegion = ({ kpis, collapsible }: any) => {
+const isKpiSpecs = (k: any) => Array.isArray(k) && k.length > 0 && k.every((x: any) => x && typeof x === 'object' && !React.isValidElement(x) && 'label' in x && 'value' in x);
+const KpiRegion = ({ kpis: kpisProp, collapsible }: any) => {
+  const kpis = isKpiSpecs(kpisProp) ? kpisProp.map((k: any) => React.createElement(KpiCard, { key: k.id, label: k.label, value: k.value, hint: k.hint, badge: k.badge, active: k.active, onClick: k.onClick, 'data-testid': k.testId })) : kpisProp;
   const cfg = collapsible ? (typeof collapsible === 'object' ? collapsible : {}) : null;
   const [open, setOpen] = React.useState(!!cfg?.defaultOpen);
   if (!kpis) return null;
@@ -426,8 +428,8 @@ export const Menu = ({ trigger, items = [], name, 'data-testid': testId }: any) 
             onClick: (e: any) => { e.stopPropagation(); if (it.disabled) return; it.onSelect(); setOpen(false); },
         }, it.label))) : null);
 };
-export const KpiCard = ({ label, value, hint, onClick, 'data-testid': testId }: any) =>
-    React.createElement('div', { 'data-testid': testId, onClick }, React.createElement('span', null, label), React.createElement('span', null, value),
+export const KpiCard = ({ label, value, hint, badge, active, onClick, 'data-testid': testId }: any) =>
+    React.createElement('div', { 'data-testid': testId, onClick, ...(onClick ? { role: 'button', 'aria-pressed': !!active } : {}) }, React.createElement('span', null, label), badge != null && badge !== false ? React.createElement('span', { 'data-testid': 'kpi-badge' }, badge) : null, React.createElement('span', null, value),
         hint != null && hint !== false ? React.createElement('span', { 'data-slot': 'kpi-hint' }, hint) : null);
 export const StatusBadge = ({ status, label, 'data-testid': testId }: any) => React.createElement('span', { 'data-testid': testId, 'data-status': status }, label ?? status);
 export const Link = ({ children, ...rest }: any) => React.createElement('a', rest, children);

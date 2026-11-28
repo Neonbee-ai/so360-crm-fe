@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Circle, Plus, Trash2 } from 'lucide-react';
 import {
-    Badge, Button, DataTable, Grid, GridItem, IconButton, KpiCard, KpiGrid, ListPageTemplate, Pagination,
+    Badge, Button, DataTable, Grid, GridItem, IconButton, ListPageTemplate, Pagination,
     SearchInput, SegmentedControl, Select, TextField, toast,
     type DataTableColumn, type FilterValues, type ListFilterConfig,
 } from '@so360/design-system';
@@ -273,21 +273,15 @@ const SmartTasksList: React.FC = () => {
                 kind: 'danger',
                 onSelect: () => handleDeleteView(activeView.slice('saved:'.length)),
             }] : undefined}
-            // TODO(comb-audit): needs DS KpiSpec onClick + badge (counter tiles toggle the due filter and show a Filtered badge)
-            kpis={
-                <KpiGrid name="task-counters">
-                    {TASK_COUNTER_TILES.map(tile => (
-                        <KpiCard
-                            key={tile.due}
-                            data-testid={`tasks-counter-${tile.due}`}
-                            label={tile.label}
-                            value={counts[tile.countKey]}
-                            badge={filters.due === tile.due ? <Badge size="sm" tone="primary">Filtered</Badge> : undefined}
-                            onClick={() => setFilters(toggleQuickDue(filters, tile.due))}
-                        />
-                    ))}
-                </KpiGrid>
-            }
+            kpis={TASK_COUNTER_TILES.map(tile => ({
+                id: `tasks-counter-${tile.due}`,
+                testId: `tasks-counter-${tile.due}`,
+                label: tile.label,
+                value: counts[tile.countKey],
+                badge: filters.due === tile.due ? 'Filtered' : undefined,
+                active: filters.due === tile.due,
+                onClick: () => setFilters(toggleQuickDue(filters, tile.due)),
+            }))}
             search={{ placeholder: 'Search tasks', value: filters.search, onChange: (v: string) => setFilters({ ...filters, search: v }) }}
             filters={filterConfig}
             pagination={total > TASK_PAGE_SIZE ? (
