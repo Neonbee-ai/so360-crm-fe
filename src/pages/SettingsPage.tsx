@@ -534,8 +534,8 @@ const SettingsPage = ({ onOpenIcps, onOpenDataSettings, onOpenEstimator, onOpenF
                     onSelect: () => { if (savedSnapshotRef.current) setSettings(JSON.parse(savedSnapshotRef.current)); },
                 }] : []),
                 ...(icpEnabled && onOpenIcps ? [{ id: 'settings-open-icps', label: 'Ideal customers', onSelect: onOpenIcps }] : []),
-                ...(estimatorEnabled && onOpenEstimator ? [{ id: 'settings-open-estimator', label: 'Estimator', onSelect: onOpenEstimator }] : []),
             ]}
+            moreActions={estimatorEnabled && onOpenEstimator ? [{ id: 'settings-open-estimator', label: 'Estimator', onSelect: onOpenEstimator }] : undefined}
             metaChip={canWriteSettings && isDirty && !isSaving ? { kind: 'status', label: 'Unsaved changes', tone: 'warning' } : undefined}
             banner={activeTab === 'custom-fields' && dlCustomFields ? {
                 variant: 'warning',
