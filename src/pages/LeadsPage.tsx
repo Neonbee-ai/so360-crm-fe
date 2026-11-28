@@ -662,6 +662,7 @@ const LeadsPage = () => {
       },
       { key: 'status', label: 'Status', type: 'select', options: leadStages.map((st) => ({ value: st.name, label: st.name, ...(st.name in statusCounts ? { count: statusCounts[st.name] } : {}) })) },
       { key: 'owner', label: 'Owner', type: 'select', options: [{ value: UNASSIGNED_OWNER, label: 'Unassigned' }, ...users.map((u) => ({ value: u.id, label: u.full_name }))] },
+      // TODO(comb-audit): needs DS daterange `presets` (one daterange field replaces the dateRange select + customDates pair)
       {
         key: 'dateRange', label: 'Date range', type: 'select',
         options: ['Today', 'Yesterday', 'This Week', 'Last Week', 'This Month', 'Last Month', 'Custom'].map((v) => ({ value: v, label: v === 'Custom' ? 'Custom Range' : v })),
@@ -669,6 +670,7 @@ const LeadsPage = () => {
       { key: 'customDates', label: 'Custom dates', type: 'daterange' },
       { key: 'creator', label: 'Created by', type: 'select', options: users.map((u) => ({ value: u.id, label: u.full_name })) },
       ...(ratingEnabled && ratings.length > 0 ? [{ key: 'rating', label: 'Rating', type: 'select' as const, options: ratings.map((r) => ({ value: r.id, label: r.label })) }] : []),
+      // TODO(comb-audit): needs DS drawer field type `conditions` (replaces this custom field that renders LeadFilterBuilder with its own Apply)
       {
         key: 'advanced', label: 'Advanced', type: 'custom',
         formatValue: () => `Advanced (${advancedFilter ? countActiveRules(advancedFilter) : 0})`,
@@ -730,10 +732,10 @@ const LeadsPage = () => {
             onSelect: () => setIsModalOpen(true),
             gate: { quota: { quotaKey: "max_contacts", moduleCode: "crm", used: contactsTotal ?? total, limit: quotaData?.limit ?? 0, isUnlimited: quotaData?.is_unlimited, disableOnExceeded: true } },
         } : undefined}
-        moreActions={canExportLeads ? exportPageActions('Export leads', (format) => exportService.leads({ status: filters.status }, format)) : undefined}
-        overflowActions={[
-          { label: activeViewId ? `Saved views (${savedViews.find((v) => v.id === activeViewId)?.name ?? 'Views'})` : 'Saved views', icon: <Bookmark size={16} aria-hidden="true" />, onSelect: () => setOpenDropdown('views') },
-          ...(canImportLeads ? [{ label: 'Import', icon: <UploadCloud size={16} aria-hidden="true" />, onSelect: () => setIsImportOpen(true) }] : []),
+        moreActions={[
+          ...(canExportLeads ? exportPageActions('Export leads', (format) => exportService.leads({ status: filters.status }, format)) : []),
+          ...(canImportLeads ? [{ id: 'import-leads', label: 'Import', kind: 'import' as const, icon: <UploadCloud size={16} aria-hidden="true" />, onSelect: () => setIsImportOpen(true) }] : []),
+          { id: 'saved-views', label: activeViewId ? `Saved views (${savedViews.find((v) => v.id === activeViewId)?.name ?? 'Views'})` : 'Saved views', icon: <Bookmark size={16} aria-hidden="true" />, onSelect: () => setOpenDropdown('views') },
         ]}
         search={{ placeholder: 'Search leads', value: filters.search, onChange: (v: string) => setFilter('search', v) }}
         filters={leadFilterConfig}

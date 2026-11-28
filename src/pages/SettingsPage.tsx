@@ -2,7 +2,7 @@ import { insertOpenStage } from '../utils/dealStageOrder';
 import React, { useState, useEffect, useRef } from 'react';
 import { crmService, settingsApi } from '../services/crmService';
 import { CRMSettings, SourceTypeOption, LeadScoringRule, ScoreCategory } from '../types/crm';
-import { Save, AlertCircle, Edit2, Archive, Plus, Trash2, Loader2, Zap, Trophy, ShieldCheck, ToggleLeft, ToggleRight, X, Check, RefreshCw } from 'lucide-react';
+import { Save, Edit2, Archive, Plus, Trash2, Loader2, Zap, Trophy, ShieldCheck, ToggleLeft, ToggleRight, X, Check, RefreshCw } from 'lucide-react';
 import { Banner, toast, SettingsPageTemplate, Button, IconButton, TextField, Select, Card, ColorPicker, Grid, GridItem, Badge } from '@so360/design-system';
 import { StageStatusSelect } from '../components/common/StageStatusSelect';
 import { useShellBridge } from '@so360/shell-context';
@@ -520,30 +520,28 @@ const SettingsPage = ({ onOpenIcps, onOpenDataSettings, onOpenEstimator, onOpenF
             trail={[]}
             title="CRM Settings"
             description="Configure your workspace and custom data points"
-            primaryAction={(canWriteSettings || (icpEnabled && onOpenIcps) || (estimatorEnabled && onOpenEstimator)) ? (
-                <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-nb-2 max-md:justify-start">
-                    {icpEnabled && onOpenIcps && (
-                        <Button variant="secondary" onClick={onOpenIcps} data-testid="settings-open-icps" className="max-md:min-w-0 max-md:whitespace-normal">Ideal customers</Button>
-                    )}
-                    {estimatorEnabled && onOpenEstimator && (
-                        <Button variant="secondary" onClick={onOpenEstimator} data-testid="settings-open-estimator" className="max-md:min-w-0 max-md:whitespace-normal">Estimator</Button>
-                    )}
-                    {canWriteSettings && (<>
-                    {isDirty && !isSaving && (
-                        <span className="flex items-center gap-1.5 text-xs font-bold text-warning">
-                            <AlertCircle size={14} />
-                            Unsaved changes
-                        </span>
-                    )}
-                    {isDirty && !isSaving && (
-                        <Button variant="secondary" onClick={() => { if (savedSnapshotRef.current) setSettings(JSON.parse(savedSnapshotRef.current)); }}>Cancel</Button>
-                    )}
-                    <Button onClick={handleSave} disabled={isSaving || !isDirty}><Save size={16} aria-hidden="true" />
-                        {isSaving ? 'Saving…' : 'Save configuration'}
-                    </Button>
-                    </>)}
-                </div>
-            ) : undefined}
+            primaryAction={canWriteSettings ? {
+                id: 'save-configuration',
+                label: isSaving ? 'Saving…' : 'Save configuration',
+                icon: <Save />,
+                onSelect: handleSave,
+                disabled: isSaving || !isDirty,
+            } : undefined}
+            secondaryActions={[
+                ...(canWriteSettings && isDirty && !isSaving ? [{
+                    id: 'cancel-changes',
+                    label: 'Cancel',
+                    onSelect: () => { if (savedSnapshotRef.current) setSettings(JSON.parse(savedSnapshotRef.current)); },
+                }] : []),
+                ...(icpEnabled && onOpenIcps ? [{ id: 'settings-open-icps', label: 'Ideal customers', onSelect: onOpenIcps }] : []),
+                ...(estimatorEnabled && onOpenEstimator ? [{ id: 'settings-open-estimator', label: 'Estimator', onSelect: onOpenEstimator }] : []),
+            ]}
+            metaChip={canWriteSettings && isDirty && !isSaving ? { kind: 'status', label: 'Unsaved changes', tone: 'warning' } : undefined}
+            banner={activeTab === 'custom-fields' && dlCustomFields ? {
+                variant: 'warning',
+                message: 'Custom fields for leads and deals are now managed in Data settings (datasets crm.lead and crm.deal). This page is deprecated and no longer edits fields.',
+                action: onOpenDataSettings ? { label: 'Open Data settings', onClick: onOpenDataSettings } : undefined,
+            } : undefined}
             sections={[
                 { id: 'pipeline', label: 'Pipeline' },
                 { id: 'lead-stages', label: 'Lead Stages' },
@@ -646,16 +644,6 @@ const SettingsPage = ({ onOpenIcps, onOpenDataSettings, onOpenEstimator, onOpenF
                             </div>
                         </div>
                     </Card>
-                )}
-
-                {activeTab === 'custom-fields' && dlCustomFields && (
-                    <Banner
-                        variant="warning"
-                        data-testid="crm-custom-fields-deprecated"
-                        action={onOpenDataSettings ? { label: 'Open Data settings', onClick: onOpenDataSettings } : undefined}
-                    >
-                        Custom fields for leads and deals are now managed in Data settings (datasets crm.lead and crm.deal). This page is deprecated and no longer edits fields.
-                    </Banner>
                 )}
 
                 {activeTab === 'custom-fields' && !dlCustomFields && (

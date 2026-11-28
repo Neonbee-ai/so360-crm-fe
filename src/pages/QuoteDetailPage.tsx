@@ -524,11 +524,11 @@ const QuoteDetailPage = () => {
     const secondaryActions: PageAction[] = secondaryCandidates.slice(0, 2).map(c => ({
         id: c.label.toLowerCase().replace(/\s+/g, '-'), label: c.label, icon: c.icon ?? undefined, onSelect: c.onSelect,
     }));
-    const overflowActions = [
-        ...secondaryCandidates.slice(2).map(c => ({ label: c.label, onSelect: c.onSelect })),
-        ...(canApproveQuote && canApprove ? [{ label: 'Reject', danger: true, onSelect: () => setShowRejectModal(true) }] : []),
-        ...(!isEditing ? [{ label: 'Preview Quote', onSelect: () => setShowPreview(true) }] : []),
-        ...(!isEditing ? [{ label: 'Print Quote', onSelect: handlePrint }] : []),
+    const moreActions: PageAction[] = [
+        ...secondaryCandidates.slice(2).map((c): PageAction => ({ id: c.label.toLowerCase().replace(/\s+/g, '-'), label: c.label, onSelect: c.onSelect })),
+        ...(!isEditing ? [{ id: 'preview-quote', label: 'Preview quote', onSelect: () => setShowPreview(true) } as PageAction] : []),
+        ...(!isEditing ? [{ id: 'print-quote', label: 'Print quote', kind: 'print', icon: <Printer />, onSelect: handlePrint } as PageAction] : []),
+        ...(canApproveQuote && canApprove ? [{ id: 'reject-quote', label: 'Reject', kind: 'danger', onSelect: () => setShowRejectModal(true) } as PageAction] : []),
     ];
 
     return (
@@ -633,7 +633,7 @@ const QuoteDetailPage = () => {
                     </div>
             }
             secondaryActions={secondaryActions}
-            overflowActions={overflowActions}
+            moreActions={moreActions}
         >
             {confirmDialog}
 

@@ -237,7 +237,7 @@ const TaskDetailPage = () => {
                     disabledReason: !canReschedule ? TASK_LOCKED_HINT : undefined,
                 },
             ]}
-            overflowActions={canCreateTask ? [{ label: 'Delete Task', danger: true, onSelect: () => setShowDeleteConfirm(true) }] : []}
+            moreActions={canCreateTask ? [{ id: 'delete-task', label: 'Delete task', kind: 'danger', onSelect: () => setShowDeleteConfirm(true) }] : []}
             sidePanel={
                 <div className="flex flex-col gap-nb-3">
                     <Card title="Assignee">

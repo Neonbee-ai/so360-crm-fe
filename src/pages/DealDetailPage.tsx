@@ -725,11 +725,11 @@ const DealDetailPage = () => {
             secondaryActions={[
                 ...(emailCompose.action ? [emailCompose.action] : []),
                 ...(FEATURES.DEAL_ESTIMATE_REQUEST ? [{ id: 'create-estimate', label: 'Create estimate', icon: <FileText size={14} />, onSelect: handleCreateEstimate }] : []),
-                ...(FEATURES.DEAL_INVOICE_REQUEST ? [{ id: 'create-invoice', label: 'Create invoice', icon: <Receipt size={14} />, onSelect: handleCreateInvoice }] : []),
             ]}
-            overflowActions={[
-                ...(isSignEnabled ? [{ label: 'Request Signature', onSelect: () => setSignOpen(true) }] : []),
-                ...(canDeleteDeal ? [{ label: 'Delete', danger: true, onSelect: () => setShowDeleteConfirm(true) }] : []),
+            moreActions={[
+                ...(FEATURES.DEAL_INVOICE_REQUEST ? [{ id: 'create-invoice', label: 'Create invoice', icon: <Receipt size={14} />, onSelect: handleCreateInvoice }] : []),
+                ...(isSignEnabled ? [{ id: 'request-signature', label: 'Request signature', onSelect: () => setSignOpen(true) }] : []),
+                ...(canDeleteDeal ? [{ id: 'delete-deal', label: 'Delete', kind: 'danger' as const, onSelect: () => setShowDeleteConfirm(true) }] : []),
             ]}
             tabs={dealTabs}
             activeTab={activeTab}

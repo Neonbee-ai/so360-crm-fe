@@ -29,6 +29,7 @@ export function useDealFilterConfig(filters: Filters, onChange: (filters: Filter
     if (hasRange) values.range = { start: filters.start_date ?? '', end: filters.end_date ?? '' };
     return {
         fields: [
+            // TODO(comb-audit): needs DS daterange `presets` (one daterange field replaces date_range select + Custom range)
             { key: 'date_range', label: 'Date range', type: 'select', quick: true, options: DATE_RANGE_OPTIONS },
             { key: 'owner_id', label: 'Owner', type: 'select', quick: true, options: users.map((u) => ({ value: u.id, label: u.full_name })) },
             { key: 'company_name', label: 'Company', type: 'text', quick: true },

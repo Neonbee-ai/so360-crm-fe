@@ -102,6 +102,7 @@ export default function PerformanceHistoryPage() {
       title="Performance History"
       description={summary}
       count={periods.length || undefined}
+      search={false}
       loading={loading}
       isEmpty={!loading && (!!error || !periods.length)}
       empty={

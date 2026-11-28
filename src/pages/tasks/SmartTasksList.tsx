@@ -273,6 +273,7 @@ const SmartTasksList: React.FC = () => {
                 kind: 'danger',
                 onSelect: () => handleDeleteView(activeView.slice('saved:'.length)),
             }] : undefined}
+            // TODO(comb-audit): needs DS KpiSpec onClick + badge (counter tiles toggle the due filter and show a Filtered badge)
             kpis={
                 <KpiGrid name="task-counters">
                     {TASK_COUNTER_TILES.map(tile => (

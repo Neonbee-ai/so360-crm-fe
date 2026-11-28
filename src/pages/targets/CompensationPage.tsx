@@ -188,6 +188,7 @@ export default function CompensationPage() {
             ),
             formatValue: () => 'Person selected',
           },
+          // TODO(comb-audit): needs DS drawer `daterange` with `presets` (replaces the From / To date pair) and description/meta into the ⓘ
           { key: 'from', label: 'From', type: 'date' },
           { key: 'to', label: 'To', type: 'date' },
         ],

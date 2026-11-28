@@ -224,7 +224,7 @@ const isPA = (v: any) => !!v && typeof v === 'object' && !Array.isArray(v) && !R
 const ICON_KINDS = ['export', 'import', 'print', 'share', 'refresh', 'settings'];
 const paButton = (a: any, text: boolean) => {
   const btn = React.createElement('button', {
-    key: a.id, type: 'button', 'data-comb-action': a.id, 'aria-label': text ? undefined : a.label, title: a.disabledReason,
+    key: a.id, type: 'button', 'data-comb-action': a.id, 'data-testid': a.id, 'aria-label': text ? undefined : a.label, title: a.disabledReason,
     disabled: !!a.disabled || undefined, 'aria-disabled': a.disabled ? 'true' : undefined,
     onClick: a.disabled ? undefined : a.onSelect,
   }, text ? [a.icon ?? null, a.label] : (a.icon ?? null));
@@ -386,7 +386,10 @@ export const SettingsPageTemplate = (p: any) =>
   React.createElement('div', { 'data-template': 'settings', 'data-comb-path': 'SettingsPage', 'aria-busy': p.loading || undefined }, mirrorStatus(p.loading),
     mirrorNotice(p.notice),
     React.createElement('header', { 'data-slot': 'header' }, React.createElement(Trail, p), React.createElement('h1', null, p.title), quotaSlot(p.quota),
-      p.description ? React.createElement('p', null, p.description) : null, slot('primary-action', p.primaryAction)),
+      p.description ? React.createElement('p', null, p.description) : null,
+      p.metaChip && p.metaChip.label ? React.createElement('span', { 'data-slot': 'meta' }, p.metaChip.label) : null,
+      slot('primary-action', titleActions(p))),
+    isCfgBanner(p.banner) ? React.createElement('div', { role: 'alert', 'data-variant': p.banner.variant, 'data-slot': 'banner' }, p.banner.title ?? null, p.banner.message, p.banner.action ? React.createElement('button', { type: 'button', onClick: p.banner.action.onClick }, p.banner.action.label) : null) : (p.banner ?? null),
     React.createElement('nav', { 'data-slot': 'sections', role: 'tablist' }, (p.sections ?? []).map((s: any) =>
       React.createElement('button', { key: s.id, role: 'tab', 'aria-selected': s.id === p.activeSection, onClick: () => p.onSectionChange?.(s.id) }, s.label))),
     p.loading && !p.keepChildrenWhileLoading ? Skeleton.Settings({ announce: false, 'data-slot': 'loading' }) : React.createElement('main', { 'data-slot': 'main' }, p.children));

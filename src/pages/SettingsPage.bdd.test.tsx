@@ -204,7 +204,7 @@ describe('SettingsPage BDD', () => {
       render(<SettingsPage />);
       await waitFor(() => expect(screen.getByText('CRM Settings')).toBeInTheDocument());
       await user.click(screen.getByRole('tab', { name: /custom fields/i }));
-      await waitFor(() => expect(screen.getByTestId('crm-custom-fields-deprecated')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText(/no longer edits fields/i)).toBeInTheDocument());
       expect(screen.queryByDisplayValue('Company Size')).toBeNull();
     });
 
@@ -227,7 +227,7 @@ describe('SettingsPage BDD', () => {
       render(<SettingsPage />);
       await waitFor(() => expect(screen.getByText('CRM Settings')).toBeInTheDocument());
       await user.click(screen.getByRole('tab', { name: /custom fields/i }));
-      await waitFor(() => expect(screen.getByTestId('crm-custom-fields-deprecated')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText(/no longer edits fields/i)).toBeInTheDocument());
       expect(screen.queryByRole('button', { name: /open data settings/i })).toBeNull();
     });
 

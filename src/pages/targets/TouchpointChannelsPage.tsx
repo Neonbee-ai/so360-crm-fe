@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useShellBridge } from '@so360/shell-context';
 import { targetPlanService } from '../../services/targetPlanService';
-import { Plus, Radio } from 'lucide-react';
+import { Plus, Radio, Upload } from 'lucide-react';
 import {
   EmptyState,
   ErrorState,
@@ -201,6 +201,8 @@ export default function TouchpointChannelsPage() {
           {
               id: 'import-from-lead-sources',
               label: 'Import from lead sources',
+              kind: 'import',
+              icon: <Upload />,
               onSelect: importSources,
               disabled: busy,
           },

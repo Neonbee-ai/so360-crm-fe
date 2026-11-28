@@ -33,7 +33,7 @@ import { MAINTENANCE_TAB_FLAG, withMaintenanceTab } from '../services/maintenanc
 import { RecordNotFound } from '../components/common/RecordNotFound';
 import { toast, useConfirm, DetailPageTemplate, Button, IconButton, Tabs, TextField, Select, Checkbox, Badge, Card, ConfirmDialog, CountUp, EmptyState, FileUpload, Grid, GridItem, Skeleton } from '@so360/design-system';
 import { ClickToCallButton } from '../components/common/ClickToCallButton';
-import { Trophy, Zap, Info, TrendingUp, RefreshCw, Check } from 'lucide-react';
+import { Trophy, Zap, Info, TrendingUp, RefreshCw, Check, Settings } from 'lucide-react';
 import CreateDealModal from './components/CreateDealModal';
 import TaskModal from './components/TaskModal';
 import CustomerDetailsPanel from '../components/CustomerDetailsPanel';
@@ -681,7 +681,7 @@ const LeadDetailPage = () => {
                         onSelect: () => setIsMergeOpen(true),
                     }] : []),
                 ]}
-                moreActions={buildQuickActions({
+                moreActions={[...buildQuickActions({
                     onAddNote: () => {
                         openWorkspaceTab('notes');
                         // The composer is the point of "Add Note" — put the caret in it.
@@ -705,10 +705,9 @@ const LeadDetailPage = () => {
                     canScheduleMeeting,
                     canCreateTask,
                     canUploadDocument,
-                })}
-                overflowActions={[
-                    { label: 'Layout settings', onSelect: () => setShowLayoutSettings(true) },
-                    ...(canDeleteLead ? [{ label: 'Delete', danger: true, onSelect: () => setShowDeleteConfirm(true) }] : []),
+                }),
+                { id: 'layout-settings', label: 'Layout settings', kind: 'settings' as const, icon: <Settings />, onSelect: () => setShowLayoutSettings(true) },
+                ...(canDeleteLead ? [{ id: 'delete-lead', label: 'Delete', kind: 'danger' as const, onSelect: () => setShowDeleteConfirm(true) }] : []),
                 ]}
                 tabs={detailTabs}
                 activeTab={activeTab}
