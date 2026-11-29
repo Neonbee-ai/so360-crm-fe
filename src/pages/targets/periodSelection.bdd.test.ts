@@ -93,12 +93,12 @@ describe.each(PERIOD_PAGES)('Given %s', (file) => {
   const body = () => stripComments(read(file));
 
   it('When it renders / Then it offers a period picker', () => {
-    expect(body()).toContain('<PeriodPicker');
+    expect(body()).toContain('asOfFilters(asOf, setAsOf)');
   });
 
   it('When a past period is shown / Then it is labelled as historical', () => {
     // Otherwise last quarter's shortfall reads as this quarter's.
-    expect(body()).toContain('<AsOfBanner');
+    expect(body()).toContain('asOfBanner(asOf)');
   });
 
   it('When the period changes / Then the data reloads', () => {

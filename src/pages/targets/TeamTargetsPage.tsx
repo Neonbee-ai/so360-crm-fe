@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useShellBridge } from '@so360/shell-context';
 import { targetPlanService } from '../../services/targetPlanService';
 import {
-  AsOfBanner,
+  asOfBanner,
   EmptyState,
   ErrorState,
   LoadingState,
-  PeriodPicker,
+  asOfFilters,
   PersonName,
   STATUS_TONE,
   attainmentProps,
@@ -103,12 +103,8 @@ export default function TeamTargetsPage() {
   // Rendered by EVERY branch, including the loading and empty states. If the
   // picker vanished when a period came back empty, the user would be stuck on
   // that period with no way to choose another.
-  const header = isUnlinkedProfileError(error) ? undefined : (
-    <div className="space-y-2">
-      <PeriodPicker value={asOf} onChange={setAsOf} />
-      <AsOfBanner asOf={asOf} />
-    </div>
-  );
+  const header = isUnlinkedProfileError(error) ? undefined : asOfFilters(asOf, setAsOf);
+  const banner = isUnlinkedProfileError(error) ? undefined : asOfBanner(asOf);
 
   const columns: DataTableColumn<any>[] = [
     { key: 'person', header: 'Person', render: (r) => <PersonName id={r.person_id} /> },
@@ -129,7 +125,7 @@ export default function TeamTargetsPage() {
 
   if (loading) {
     return (
-      <DashboardPageTemplate title="Team Targets" filters={header} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
+      <DashboardPageTemplate title="Team Targets" filters={header} banner={banner} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
       <div className="space-y-4">
         <LoadingState />
       </div>
@@ -138,7 +134,7 @@ export default function TeamTargetsPage() {
   }
   if (error) {
     return (
-      <DashboardPageTemplate title="Team Targets" filters={header} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
+      <DashboardPageTemplate title="Team Targets" filters={header} banner={banner} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
       <div className="space-y-4">
         <ErrorState error={error} onRetry={load} />
       </div>
@@ -147,7 +143,7 @@ export default function TeamTargetsPage() {
   }
   if (!rows.length) {
     return (
-      <DashboardPageTemplate title="Team Targets" filters={header} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
+      <DashboardPageTemplate title="Team Targets" filters={header} banner={banner} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
       <div className="space-y-4">
         <EmptyState title="No team targets" description="There are no active individual target plans in this period." />
       </div>
@@ -156,7 +152,7 @@ export default function TeamTargetsPage() {
   }
 
   return (
-    <DashboardPageTemplate title="Team Targets" filters={header} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
+    <DashboardPageTemplate title="Team Targets" filters={header} banner={banner} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
     <Grid>
       {totals && (
         <GridItem span={6}>

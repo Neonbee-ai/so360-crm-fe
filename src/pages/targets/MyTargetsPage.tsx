@@ -6,13 +6,13 @@ import {
   type Overview,
 } from '../../services/targetPlanService';
 import {
-  AsOfBanner,
+  asOfBanner,
   EmptyState,
   ErrorState,
   UNLINKED_PROFILE_MESSAGE,
   isUnlinkedPayload,
   LoadingState,
-  PeriodPicker,
+  asOfFilters,
   STATUS_TONE,
   attainmentProps,
   formatPct,
@@ -80,16 +80,12 @@ export default function MyTargetsPage() {
   // Rendered by EVERY branch, including the loading and empty states. If the
   // picker vanished when a period came back empty, the user would be stuck on
   // that period with no way to choose another.
-  const header = isUnlinkedProfileError(error) ? undefined : (
-    <div className="space-y-2">
-      <PeriodPicker value={asOf} onChange={setAsOf} />
-      <AsOfBanner asOf={asOf} />
-    </div>
-  );
+  const header = isUnlinkedProfileError(error) ? undefined : asOfFilters(asOf, setAsOf);
+  const banner = isUnlinkedProfileError(error) ? undefined : asOfBanner(asOf);
 
   if (loading) {
     return (
-      <DashboardPageTemplate title="My Targets" filters={header} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
+      <DashboardPageTemplate title="My Targets" filters={header} banner={banner} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
       <div className="space-y-4">
         <LoadingState />
       </div>
@@ -98,7 +94,7 @@ export default function MyTargetsPage() {
   }
   if (error) {
     return (
-      <DashboardPageTemplate title="My Targets" filters={header} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
+      <DashboardPageTemplate title="My Targets" filters={header} banner={banner} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
       <div className="space-y-4">
         <ErrorState error={error} onRetry={load} />
       </div>
@@ -107,7 +103,7 @@ export default function MyTargetsPage() {
   }
   if (!grouped.length) {
     return (
-      <DashboardPageTemplate title="My Targets" filters={header} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
+      <DashboardPageTemplate title="My Targets" filters={header} banner={banner} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
       <div className="space-y-4">
         <EmptyState title="No targets for this period" description="Nothing is assigned to you in the selected period. Pick another date or ask an admin." />
       </div>
@@ -119,7 +115,7 @@ export default function MyTargetsPage() {
   const anyMetric = data?.metrics?.[0];
 
   return (
-    <DashboardPageTemplate title="My Targets" filters={header} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
+    <DashboardPageTemplate title="My Targets" filters={header} banner={banner} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
     <Grid>
       <GridItem span={12}>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-subtle">

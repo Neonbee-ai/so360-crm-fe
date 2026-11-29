@@ -2,13 +2,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useShellBridge } from '@so360/shell-context';
 import { targetPlanService } from '../../services/targetPlanService';
 import {
-  AsOfBanner,
+  asOfBanner,
   EmptyState,
   ErrorState,
   UNLINKED_PROFILE_MESSAGE,
   isUnlinkedPayload,
   LoadingState,
-  PeriodPicker,
+  asOfFilters,
   formatPct,
   formatValue,
   isUnlinkedProfileError,
@@ -62,17 +62,13 @@ export default function MeasurementPage() {
   // Rendered by EVERY branch, including the loading and empty states. If the
   // picker vanished when a period came back empty, the user would be stuck on
   // that period with no way to choose another.
-  const header = isUnlinkedProfileError(error) ? undefined : (
-    <div className="space-y-2">
-      <PeriodPicker value={asOf} onChange={setAsOf} />
-      <AsOfBanner asOf={asOf} />
-    </div>
-  );
+  const header = isUnlinkedProfileError(error) ? undefined : asOfFilters(asOf, setAsOf);
+  const banner = isUnlinkedProfileError(error) ? undefined : asOfBanner(asOf);
 
   // Busy only when there is no data yet; a period change keeps previous figures.
   if (loading && !data) {
     return (
-      <DashboardPageTemplate title="Measurement" filters={header} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
+      <DashboardPageTemplate title="Measurement" filters={header} banner={banner} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
       <div className="space-y-4">
         <LoadingState />
       </div>
@@ -81,7 +77,7 @@ export default function MeasurementPage() {
   }
   if (error) {
     return (
-      <DashboardPageTemplate title="Measurement" filters={header} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
+      <DashboardPageTemplate title="Measurement" filters={header} banner={banner} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
       <div className="space-y-4">
         <ErrorState error={error} onRetry={load} />
       </div>
@@ -90,7 +86,7 @@ export default function MeasurementPage() {
   }
   if (!data) {
     return (
-      <DashboardPageTemplate title="Measurement" filters={header} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
+      <DashboardPageTemplate title="Measurement" filters={header} banner={banner} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
       <div className="space-y-4">
         <EmptyState title="No measurement data" description="There is nothing to measure in the selected period." />
       </div>
@@ -103,7 +99,7 @@ export default function MeasurementPage() {
     !pipeline?.applicable && !mix?.applicable && !winLoss?.won_count && !winLoss?.lost_count;
 
   return (
-    <DashboardPageTemplate title="Measurement" filters={header} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
+    <DashboardPageTemplate title="Measurement" filters={header} banner={banner} trail={[{ label: 'Targets', to: '/crm/targets' }]}>
     <Grid>
       <GridItem span={12}>
         <div className="text-xs text-fg-subtle">

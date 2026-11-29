@@ -1,5 +1,5 @@
 import React from 'react';
-import { EmptyState as DsEmptyState, DatePicker, Button, Skeleton, Alert, type BadgeTone, type Person } from '@so360/design-system';
+import { EmptyState as DsEmptyState, Skeleton, type BadgeTone, type Person, type ListFilterConfig, type BannerSpec } from '@so360/design-system';
 import { AlertCircle, Inbox, UserX } from 'lucide-react';
 import type { TargetStatus, TrendPoint } from '../../services/targetPlanService';
 
@@ -372,52 +372,21 @@ export function reviewPeriodBounds(
 // ─── Period selection ──────────────────────────────────────────────────────
 
 /**
- * Chooses which period a screen reads.
+ * The period a screen reads, as a typed Filters-drawer field.
  *
- * These screens were hardwired to today, so a past month could not be looked
- * at even though every number for it was already stored. An empty value means
- * "today" and sends no `as_of` at all, leaving the default to the backend
- * rather than pinning it to the browser's clock — a browser in a different
- * timezone would otherwise ask for the wrong day.
+ * An empty value means "today" and sends no `as_of` at all, leaving the default to the backend rather
+ * than pinning it to the browser's clock. Clearing the field goes back to today.
  */
-export function PeriodPicker({
-  value,
-  onChange,
-  label = 'As of',
-}: {
-  value: string;
-  onChange: (next: string) => void;
-  label?: string;
-}) {
-  return (
-    <div className="flex items-end gap-2">
-      <div>
-        <DatePicker
-          name={`date-${label.toLowerCase().replace(/\s+/g, '-')}`}
-          label={label}
-          value={value}
-          onChange={(v: string) => onChange(v)}
-        />
-      </div>
-      {value ? (
-        <Button type="button" size="sm" variant="secondary" onClick={() => onChange('')}>
-          today
-        </Button>
-      ) : null}
-    </div>
-  );
+export function asOfFilters(value: string, onChange: (next: string) => void, label = 'As of'): ListFilterConfig {
+  return {
+    fields: [{ key: 'asOf', label, type: 'date' }],
+    values: { asOf: value },
+    onChange: (v) => onChange(String(v.asOf ?? '')),
+    onClear: () => onChange(''),
+  };
 }
 
-/**
- * Marks a view as historical.
- *
- * Without it a past period is indistinguishable from the current one at a
- * glance, and a manager can easily read last quarter's shortfall as this
- * quarter's.
- */
-export function AsOfBanner({ asOf }: { asOf: string }) {
-  if (!asOf) return null;
-  return (
-    <Alert variant="warning">Showing the period containing {asOf}, not today.</Alert>
-  );
+/** Marks a view as historical so last quarter's shortfall is not read as this quarter's. */
+export function asOfBanner(asOf: string): BannerSpec | undefined {
+  return asOf ? { variant: 'warning', message: `Showing the period containing ${asOf}, not today.` } : undefined;
 }
