@@ -14,10 +14,12 @@ import { canReadQuota } from '../utils/quotaAccess';
 import { useFormatters } from '@so360/formatters';
 import { QuotaGate, CrossLinkChip, SegmentedControl, toast, ListPageTemplate, Button, Pagination, DataTable, SearchInput, Menu, Alert, EmptyState, TextField, Textarea, Link, StatusBadge, type BadgeTone, type DataTableColumn, type FilterValues, type ListFilterConfig, Badge } from '@so360/design-system';
 import { quotesToCsv, downloadCsv } from '../components/quotes/quotesCsv';
+import QuoteExportDialog from '../components/quotes/QuoteExportDialog';
 import { quoteToDocumentData } from '../utils/quoteToDocumentData';
 import ExportMenu from '../components/ExportMenu';
 import { CrmScope } from '../utils/crmScope';
 import { Modal } from '../components/common/Modal';
+import { newIdempotencyKey } from '../utils/idempotencyKey';
 
 /** DS Badge tone per quote status (rendered through the standard StatusBadge). */
 export const QUOTE_STATUS_TONES: Record<QuoteStatus, BadgeTone> = {
@@ -105,6 +107,7 @@ const QuotesPage = () => {
 
     const { recordActivity } = useActivity();
     const shell = useShellBridge();
+    const canFilteredExport = (shell?.effectiveFlagsLoaded !== false) && (shell?.isFeatureEnabled?.('action:crm:quotes:export_filtered') ?? true);
     const canCreateQuote = (shell?.permissionsLoaded === true) && (shell?.hasPermission?.('quotes.create') ?? false) && (shell?.effectiveFlagsLoaded !== false) && (shell?.isFeatureEnabled?.('action:crm:quotes:create') ?? true);
     const quotaChecks = useMemo(() => [{ module_code: 'crm', quota_key: 'max_quotes' }], []);
     const { getQuota } = useQuota({ checks: quotaChecks, orgId: shell?.currentOrg?.id || '', enabled: canReadQuota(shell) });
@@ -141,6 +144,7 @@ const QuotesPage = () => {
 
     // Modals and action tracking
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
     const [selectedDealId, setSelectedDealId] = useState<string>('');
     // Settings → Documents → Numbering: when Sales Quote auto-numbering is off the user types the number.
     const [quoteAutoNumbering, setQuoteAutoNumbering] = useState(true);
@@ -354,6 +358,15 @@ const QuotesPage = () => {
     const createInFlightRef = useRef(false);
     const [isCreatingQuote, setIsCreatingQuote] = useState(false);
 
+    // Idempotency-Key for this form session (Pulse 3f510e56): a retry of the same
+    // create reuses it, so crm-be returns the quote it may already have made
+    // (lost response, timeout) instead of a duplicate. A new key is minted when
+    // the modal opens or the form changes, and after a successful create.
+    const createIdempotencyKeyRef = useRef<string | null>(null);
+    useEffect(() => {
+        createIdempotencyKeyRef.current = null;
+    }, [isCreateModalOpen, selectedDealId, manualQuoteNumber, quoteAutoNumbering]);
+
     const handleCreateQuote = async () => {
         if (createInFlightRef.current) return;
         if (!selectedDealId) return;
@@ -361,11 +374,13 @@ const QuotesPage = () => {
         if (!quoteAutoNumbering && !quoteNumber) return;
         createInFlightRef.current = true;
         setIsCreatingQuote(true);
+        if (!createIdempotencyKeyRef.current) createIdempotencyKeyRef.current = newIdempotencyKey();
         try {
             const newQuote = await crmService.createQuote({
                 deal_id: selectedDealId,
                 ...(quoteAutoNumbering ? {} : { quote_number: quoteNumber }),
-            });
+            }, { idempotencyKey: createIdempotencyKeyRef.current });
+            createIdempotencyKeyRef.current = null;
             recordActivity({ eventType: 'quote.created', eventCategory: 'crm', description: `Created quote for deal`, resourceType: 'quote', resourceId: newQuote.id }).catch(() => {});
             navigate(`/crm/quotes/${newQuote.id}`);
         } catch (err: any) {
@@ -479,6 +494,17 @@ const QuotesPage = () => {
         const csv = quotesToCsv(rowsToExport, deals);
         downloadCsv(`quotes-export-${rowsToExport.length}.csv`, csv);
         toast.success(`Exported ${rowsToExport.length} quotes to CSV.`);
+    };
+
+    // Rows chosen in the export dialog (all, or filtered by date/status/customer/number/creator).
+    const handleExportRows = (rows: Quote[]) => {
+        if (rows.length === 0) {
+            toast.error('No quotes match, so nothing was exported.');
+            return;
+        }
+        downloadCsv(`quotes-export-${rows.length}.csv`, quotesToCsv(rows, deals));
+        toast.success(`Exported ${rows.length} quotes to CSV.`);
+        setIsExportDialogOpen(false);
     };
 
     const formatCurrency = (value: number) => formatters.formatCurrency(value);
@@ -867,7 +893,10 @@ const QuotesPage = () => {
                     label="Export quotes"
                     formats={['csv']}
                     onExport={async () => {
-                        handleExportSelected();
+                        // A ticked selection keeps its one-click export; otherwise
+                        // offer export-all / export-filtered (Pulse 222d6d31).
+                        if (selectedQuoteIds.length > 0 || !canFilteredExport) { handleExportSelected(); return; }
+                        setIsExportDialogOpen(true);
                     }}
                 />,
             ]}
@@ -983,6 +1012,15 @@ const QuotesPage = () => {
 
             {/* Portal Row Action Menu (⋮) */}
             {/* Create Quote Modal */}
+            {isExportDialogOpen && (
+                <QuoteExportDialog
+                    quotes={quotes}
+                    customerName={(q) => resolveCustomer(q)?.name ?? ''}
+                    onClose={() => setIsExportDialogOpen(false)}
+                    onExport={handleExportRows}
+                />
+            )}
+
             {isCreateModalOpen && (
                 <Modal
                     isOpen
@@ -1077,10 +1115,11 @@ const QuotesPage = () => {
                                                                 <Button
                                                                     type="button"
                                                                     variant="secondary"
-                                                                    className={`w-full !flex-col !items-start !justify-start border-0 ${selectedDealId === deal.id ? 'bg-primary/20' : ''}`}
+                                                                    selected={selectedDealId === deal.id}
+                                                                    className="w-full !flex-col !items-start !justify-start border-0"
                                                                     onClick={() => { setSelectedDealId(deal.id); setDealDropdownOpen(false); }}
                                                                 >
-                                                                    <span className={`text-sm font-medium truncate w-full ${selectedDealId === deal.id ? 'text-primary' : 'text-fg'}`}>{deal.name}</span>
+                                                                    <span className={`text-sm font-medium truncate w-full ${selectedDealId === deal.id ? 'text-selected-fg' : 'text-fg'}`}>{deal.name}</span>
                                                                     {deal.company_name && <span className="text-xs text-fg-subtle truncate w-full mt-0.5">{deal.company_name}</span>}
                                                                 </Button>
                                                             </li>

@@ -9,6 +9,7 @@ import {
   loadDirectoryPeople,
   personIdOf,
   formatValue,
+  usePeopleDirectory,
 } from './targetUi';
 import {
   classifyTaskTypes,
@@ -19,7 +20,7 @@ import {
 import AllocateTeamPlanPanel from './AllocateTeamPlanPanel';
 import EditPlanPanel from './EditPlanPanel';
 import { canCreatePlan, canEditPlan, canAllocatePlan } from './targetPlanPermissions';
-import { PeopleSelector, ListPageTemplate, SearchInput, Grid, GridItem, Button, IconButton, DataTable, TextField, Select, NumberInput, DatePicker, Checkbox, Badge, EmptyState as DsEmptyState, Card , Modal, Drawer } from '@so360/design-system';
+import { PeopleSelector, ListPageTemplate, SearchInput, Grid, GridItem, Button, IconButton, DataTable, TextField, Select, NumberInput, DatePicker, Checkbox, Badge, EmptyState as DsEmptyState, Card, Modal, Drawer, Skeleton } from '@so360/design-system';
 import type { DataTableColumn } from '@so360/design-system';
 
 type Period = 'week' | 'month' | 'quarter' | 'year';
@@ -61,6 +62,26 @@ export default function TargetPlansPage() {
   const [ownerType, setOwnerType] = useState<'rep' | 'team' | 'org'>('rep');
   const [ownerId, setOwnerId] = useState('');
   const [role, setRole] = useState('');
+  // Role is filled from the owner's People Connect profile (job title), never a
+  // local mapping. `roleHint` tells the user where it came from, or that the
+  // profile has none and they must type one.
+  const { byId: directoryById, loading: directoryLoading } = usePeopleDirectory();
+  const [roleHint, setRoleHint] = useState('');
+  const handleOwnerChange = (id: string) => {
+    setOwnerId(id);
+    if (!id) { setRole(''); setRoleHint(''); return; }
+    const jobTitle = directoryById.get(id)?.job_title?.trim();
+    if (jobTitle) {
+      setRole(jobTitle);
+      setRoleHint('Filled from the owner\'s profile. You can adjust it for this plan.');
+    } else {
+      // Never carry the previous owner's role across, and never guess one.
+      setRole('');
+      setRoleHint(directoryLoading
+        ? 'Loading the owner\'s profile…'
+        : 'This person has no job title on their profile. Enter a role for this plan.');
+    }
+  };
   const [period, setPeriod] = useState<Period>('month');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -515,7 +536,7 @@ export default function TargetPlansPage() {
                   those two invited a meaningless selection. */}
               {ownerType === 'rep' ? (
                 <Field label="Owner" grow>
-                  <PeopleSelector clearable loadOptions={loadDirectoryPeople} value={ownerId} onChange={(id) => setOwnerId(personIdOf(id))} />
+                  <PeopleSelector clearable loadOptions={loadDirectoryPeople} value={ownerId} onChange={(id) => handleOwnerChange(personIdOf(id))} />
                 </Field>
               ) : (
                 <Field label="Owner" grow>
@@ -529,7 +550,7 @@ export default function TargetPlansPage() {
             </div>
 
             <div className="flex flex-wrap gap-4">
-              <TextField name="plan_role" label="Role" value={role} onChange={(e: any) => setRole(e.target.value)} />
+              <TextField name="plan_role" label="Role" value={role} hint={roleHint || undefined} onChange={(e: any) => { setRole(e.target.value); setRoleHint(''); }} />
               <Select
                 name="plan_period"
                 label="Period"
@@ -640,7 +661,7 @@ export default function TargetPlansPage() {
         </Drawer>
       )}
 
-      {loading ? null : !plans.length ? (
+      {loading ? <Skeleton.Table count={5} columns={5} /> : !plans.length ? (
         <EmptyState message="No target plans yet." />
       ) : (
         <Card title="Plans">
@@ -770,7 +791,7 @@ export default function TargetPlansPage() {
                         {stage.name}
                       </span>
                       {leadStageSavingId === stage.stage_id && (
-                        <Loader2 size={12} className="animate-spin text-fg-subtle" />
+                        <span className="text-xs text-fg-subtle" role="status">Saving…</span>
                       )}
                     </Button>
                   ))}

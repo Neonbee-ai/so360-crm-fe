@@ -18,6 +18,7 @@ import {
   Briefcase,
   Megaphone,
   ShieldCheck,
+  ShoppingBag,
 } from 'lucide-react';
 import { Badge, Card, EmptyState, Tabs, Button, Drawer, Select, Skeleton, type BadgeTone } from '@so360/design-system';
 import { Lead, Activity as ActivityType, Deal, Task, TASK_PRIORITY_STYLES, User as CrmUser, SourceTypeOption, CustomFieldDefinition } from '../../types/crm';
@@ -94,6 +95,7 @@ const ACTIVITY_ICONS: Record<string, React.ReactNode> = {
   MEETING: <Calendar size={14} className="text-primary" />,
   EMAIL: <Mail size={14} className="text-warning" />,
   NOTE: <FileText size={14} className="text-fg-subtle" />,
+  ENQUIRY: <ShoppingBag size={14} className="text-primary" />,
   STATUS_CHANGE: <TrendingUp size={14} className="text-primary" />,
   OWNER_CHANGE: <User size={14} className="text-info" />,
   PROFILE_UPDATE: <Star size={14} className="text-warning" />,
@@ -524,7 +526,7 @@ export function LeadDetailPanel({ lead, onClose, onNavigate, onNavigateDeal, onN
                 <div className="px-5 py-4">
                   <Card title="Activity">
                   {timeline.loading ? (
-                    <div className="py-nb-4"><Skeleton variant="text" lines={3} /></div>
+                    <div className="py-nb-4"><Skeleton.List count={3} /></div>
                   ) : timeline.error ? (
                     /* A failed load must never masquerade as "no activity". */
                     <EmptyState icon={Activity} title="Couldn't load activity." action={{ label: 'Retry', onClick: () => timeline.refetch() }} />
@@ -587,7 +589,7 @@ export function LeadDetailPanel({ lead, onClose, onNavigate, onNavigateDeal, onN
                 <div className="px-5 py-4">
                   <Card title="Deals">
                   {dealsLoading || deals === null ? (
-                    <div className="py-nb-4"><Skeleton variant="text" lines={3} /></div>
+                    <div className="py-nb-4"><Skeleton.List count={3} /></div>
                   ) : deals.length === 0 ? (
                     <EmptyState icon={Briefcase} title="No deals linked to this lead" />
                   ) : (
@@ -625,7 +627,7 @@ export function LeadDetailPanel({ lead, onClose, onNavigate, onNavigateDeal, onN
                 <div className="px-5 py-4">
                   <Card title="Tasks">
                   {tasksLoading || tasks === null ? (
-                    <div className="py-nb-4"><Skeleton variant="text" lines={3} /></div>
+                    <div className="py-nb-4"><Skeleton.List count={3} /></div>
                   ) : tasks.length === 0 ? (
                     <EmptyState icon={CheckSquare} title="No tasks for this lead" />
                   ) : (
@@ -764,7 +766,7 @@ export function LeadDetailPanel({ lead, onClose, onNavigate, onNavigateDeal, onN
                 <div className="px-5 py-4">
                   <Card title="Audit trail">
                   {activitiesLoading || activities === null ? (
-                    <div className="py-nb-4"><Skeleton variant="text" lines={3} /></div>
+                    <div className="py-nb-4"><Skeleton.List count={3} /></div>
                   ) : auditActivities.length === 0 ? (
                     <EmptyState icon={ShieldCheck} title="No audit events recorded" />
                   ) : (

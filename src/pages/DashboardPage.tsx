@@ -1,15 +1,14 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback } from 'react';
 import { crmService } from '../services/crmService';
 import {
     DollarSign, TrendingUp, Users, CheckCircle2,
     BarChart3, ArrowUpRight, ArrowDownRight, Briefcase,
-    Calendar, Bell, Loader2, ShoppingBag, Package, LayoutDashboard
+    Calendar, Bell, ShoppingBag, Package, LayoutDashboard
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { CrossLinkChip, DashboardPageTemplate, KpiCard, Card, SegmentedControl, Grid, GridItem, Button, EmptyState, Progress, Skeleton, Badge } from '@so360/design-system';
 import { useBusinessSettings, useShell } from '@so360/shell-context';
 import { useCRMFormatters } from '../utils/formatters';
-import REWidgets from '../components/dashboard/REWidgets';
 import { DASHBOARD_REMINDER_FILTERS, serializeTaskListFilters, taskReminderAt } from '../utils/taskListFilters';
 import { onLeadsChanged } from '../utils/leadEvents';
 import { parseStoredTimestamp, dueDateCalendarDay, hasTimeComponent } from '../utils/datetime';
@@ -21,7 +20,9 @@ import {
     layoutRows,
     visibleWidgets,
 } from '../utils/dashboardLayout';
-import LeadLayoutSettingsPanel from './components/LeadLayoutSettingsPanel';
+// Off the initial federated entry: both render only behind a flag / the Customize toggle.
+const REWidgets = lazy(() => import('../components/dashboard/REWidgets'));
+const LeadLayoutSettingsPanel = lazy(() => import('./components/LeadLayoutSettingsPanel'));
 
 /**
  * Derive a reminder's schedule state from its due instant.
@@ -138,11 +139,7 @@ const DashboardPage = () => {
 
     if (isLoading) {
         return (
-            <div role="status" aria-busy="true" className="w-full space-y-nb-3 p-nb-4">
-                <Skeleton variant="rect" />
-                <Skeleton variant="text" lines={3} />
-                <span className="sr-only">Loading insights...</span>
-            </div>
+            <DashboardPageTemplate module="crm" entity="dashboard" title="Executive Overview" loading />
         );
     }
 
@@ -254,7 +251,6 @@ const DashboardPage = () => {
                             Commerce Performance
                         </h2>
                         <Badge tone="primary" size="sm">DailyStore</Badge>
-                        {isCommerceLoading && <Loader2 size={12} className="animate-spin text-fg-muted ml-auto" />}
                     </div>
 
                     <Grid gap="md">
@@ -346,7 +342,7 @@ const DashboardPage = () => {
         re_widgets: (
             <>
             {/* Real-estate widgets — renders nothing unless submodule:crm:re_widgets is on */}
-            <REWidgets />
+            <Suspense fallback={null}><REWidgets /></Suspense>
             </>
         ),
         reminders: (
@@ -361,7 +357,7 @@ const DashboardPage = () => {
                 </div>
                 <div className="flex gap-4 overflow-x-auto min-w-0 max-w-full pb-4 scrollbar-hide">
                     {pendingRest ? (
-                                <Skeleton variant="text" lines={2} />
+                                <Skeleton.List count={2} />
                             ) : reminders.length > 0 ? reminders.map((task: any) => (
                         <div key={task.id} className="flex-shrink-0 w-72 max-w-full flex flex-col gap-2">
                         <Link
@@ -399,7 +395,7 @@ const DashboardPage = () => {
                             <div className="flex items-center gap-2 mt-auto pt-3 border-t border-line">
                                 <div className="w-5 h-5 rounded-full bg-fg-muted/30 flex items-center justify-center text-xs font-semibold border border-line">
                                     {task.assigned_to?.avatar_url ? (
-                                        <img src={task.assigned_to.avatar_url} className="w-full h-full rounded-full" />
+                                        <img loading="lazy" width={32} height={32} src={task.assigned_to.avatar_url} className="w-full h-full rounded-full" />
                                     ) : task.assigned_to?.full_name?.charAt(0)}
                                 </div>
                                 <span className="text-xs font-bold text-fg-subtle truncate">{task.assigned_to?.full_name}</span>
@@ -471,7 +467,7 @@ const DashboardPage = () => {
                     <p className="text-xs text-fg-muted font-bold mb-4">Revenue leaders</p>
 
                     <div className="divide-y divide-line overflow-y-auto pr-2 custom-scrollbar flex-1">
-                        {pendingRest && <Skeleton variant="text" lines={3} />}
+                        {pendingRest && <Skeleton.List count={3} />}
                         {!pendingRest && teamStats.length === 0 && (
                             <div className="flex flex-col items-center">
                                 <EmptyState
@@ -494,7 +490,7 @@ const DashboardPage = () => {
 
                                 <div className="w-10 h-10 shrink-0 rounded-full bg-fg-muted/30 flex items-center justify-center overflow-hidden border border-line">
                                     {stat.user.avatar_url ? (
-                                        <img src={stat.user.avatar_url} alt={stat.user.full_name} className="w-full h-full object-cover" />
+                                        <img loading="lazy" width={32} height={32} src={stat.user.avatar_url} alt={stat.user.full_name} className="w-full h-full object-cover" />
                                     ) : (
                                         <span className="text-xs font-bold text-fg-subtle">{stat.user.full_name?.charAt(0)}</span>
                                     )}
@@ -538,7 +534,7 @@ const DashboardPage = () => {
                             <div className="border-t border-line pt-4 hover:border-line transition-all shadow-sm">
                                 <div className="flex items-center gap-3 mb-6">
                                     <div className="w-8 h-8 shrink-0 rounded-full bg-fg-muted/30 flex items-center justify-center overflow-hidden">
-                                        {stat.user.avatar_url ? <img src={stat.user.avatar_url} /> : stat.user.full_name.charAt(0)}
+                                        {stat.user.avatar_url ? <img loading="lazy" width={32} height={32} src={stat.user.avatar_url} /> : stat.user.full_name.charAt(0)}
                                     </div>
                                     <div className="flex flex-col min-w-0 break-words">
                                         <span className="text-xs font-bold text-fg">{stat.user.full_name}</span>
@@ -651,6 +647,7 @@ const DashboardPage = () => {
             }
         >
             {customizeEnabled && showCustomize && (
+                <Suspense fallback={null}>
                 <LeadLayoutSettingsPanel
                     title="Customize Dashboard"
                     labels={DASHBOARD_WIDGET_LABELS}
@@ -662,6 +659,7 @@ const DashboardPage = () => {
                     onReset={() => { void dashLayout.reset(); }}
                     onClose={() => setShowCustomize(false)}
                 />
+                </Suspense>
             )}
         </DashboardPageTemplate>
     );

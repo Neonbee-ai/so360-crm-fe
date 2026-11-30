@@ -1,22 +1,24 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { KanbanBoard } from '../components/kanban/KanbanBoard';
 import { crmService } from '../services/crmService';
 import { usePersistedState } from '../hooks/useListViewState';
 import { Deal, FlowState } from '../types/crm';
-import { Loader2, Plus } from 'lucide-react';
-import { StageTransitionModal } from '../components/kanban/StageTransitionModal';
-import { DealCloseModal } from '../components/kanban/DealCloseModal';
+import { Plus } from 'lucide-react';
 import { dealCloseService, LoseDealBody, WinDealBody } from '../services/salesConfigService';
 import { toast, ListPageTemplate, Button, SearchInput, Skeleton } from '@so360/design-system';
-import CreateDealModal from '../pages/components/CreateDealModal';
+// Off the initial federated entry: mounts only after "New deal" is pressed.
+const CreateDealModal = lazy(() => import('../pages/components/CreateDealModal'));
+const StageTransitionModal = lazy(() => import('../components/kanban/StageTransitionModal').then((m) => ({ default: m.StageTransitionModal })));
+const DealCloseModal = lazy(() => import('../components/kanban/DealCloseModal').then((m) => ({ default: m.DealCloseModal })));
+const ExportMenu = lazy(() => import('../components/ExportMenu'));
 
 import { useDealFilterConfig } from '../pages/components/DealFilters';
 import { DealFilters as Filters } from '../types/crm';
 import { useNotify, useActivity, useShellBridge } from '@so360/shell-context';
 import { useFillViewportHeight } from '../hooks/useFillViewportHeight';
 import { RE_FLAGS } from '../hooks/useCrmFeatureFlag';
-import ExportMenu, { useCanExport } from '../components/ExportMenu';
+import { useCanExport } from '../hooks/useCanExport';
 import { exportService } from '../services/exportService';
 import { planStageMove, isAlreadyClosedError } from '../utils/dealStageSync';
 
@@ -241,7 +243,7 @@ const PipelinePage = () => {
                 </Button>
             ) : undefined}
             headerSecondaryActions={canExportDeals ? [
-                <ExportMenu key="export" label="Export deals" onExport={(format) => exportService.deals(filters, format)} />,
+                <Suspense key="export" fallback={<Skeleton variant="rect" />}><ExportMenu label="Export deals" onExport={(format) => exportService.deals(filters, format)} /></Suspense>,
             ] : undefined}
             search={
                 <div className="flex items-center gap-2">
@@ -260,8 +262,7 @@ const PipelinePage = () => {
             filterConfig={filterConfig}
             toolbarEnd={isFiltering ? (
                 <div className="flex items-center gap-2 text-info h-nb-control-md px-3">
-                    <Loader2 className="animate-spin" size={14} />
-                    <span className="text-xs">Refining results...</span>
+                    <span className="text-xs" role="status">Refining results...</span>
                 </div>
             ) : undefined}
         >
@@ -271,11 +272,10 @@ const PipelinePage = () => {
                 className={`transition-opacity duration-300 ${isFiltering ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}
             >
                 {isInitialLoading ? (
-                    <div role="status" aria-busy="true" className="w-full space-y-nb-3 p-nb-4" data-testid="pipeline-loading">
-                <Skeleton variant="rect" />
-                <Skeleton variant="text" lines={3} />
-                <span className="sr-only">Loading pipeline...</span>
-            </div>
+                    <div role="status" aria-busy="true" className="w-full" data-testid="pipeline-loading">
+                        <span className="sr-only">Loading pipeline...</span>
+                        <Skeleton.Cards count={4} announce={false} />
+                    </div>
                 ) : (
                 <KanbanBoard
                     deals={deals}
@@ -286,30 +286,40 @@ const PipelinePage = () => {
                 )}
             </div>
 
-            <StageTransitionModal
-                isOpen={transitionModal.isOpen}
-                onClose={() => setTransitionModal(prev => ({ ...prev, isOpen: false }))}
-                onConfirm={confirmStageChange}
-                deal={transitionModal.deal}
-                newStage={transitionModal.newStage}
-            />
+            {transitionModal.isOpen && (
+                <Suspense fallback={null}>
+                    <StageTransitionModal
+                        isOpen={transitionModal.isOpen}
+                        onClose={() => setTransitionModal(prev => ({ ...prev, isOpen: false }))}
+                        onConfirm={confirmStageChange}
+                        deal={transitionModal.deal}
+                        newStage={transitionModal.newStage}
+                    />
+                </Suspense>
+            )}
 
-            <DealCloseModal
-                isOpen={!!closeModal}
-                kind={closeModal?.kind ?? 'won'}
-                deal={closeModal?.deal ?? null}
-                stageName={closeModal?.stage.name ?? ''}
-                busy={closing}
-                onClose={() => setCloseModal(null)}
-                onWin={confirmWin}
-                onLose={confirmLose}
-            />
+            {closeModal && (
+                <Suspense fallback={null}>
+                    <DealCloseModal
+                        isOpen={!!closeModal}
+                        kind={closeModal.kind}
+                        deal={closeModal.deal ?? null}
+                        stageName={closeModal.stage.name ?? ''}
+                        busy={closing}
+                        onClose={() => setCloseModal(null)}
+                        onWin={confirmWin}
+                        onLose={confirmLose}
+                    />
+                </Suspense>
+            )}
 
             {isCreateDealOpen && (
-                <CreateDealModal
-                    onClose={() => setIsCreateDealOpen(false)}
-                    onSuccess={() => { setIsCreateDealOpen(false); fetchData(); }}
-                />
+                <Suspense fallback={null}>
+                    <CreateDealModal
+                        onClose={() => setIsCreateDealOpen(false)}
+                        onSuccess={() => { setIsCreateDealOpen(false); fetchData(); }}
+                    />
+                </Suspense>
             )}
         </ListPageTemplate>
     );

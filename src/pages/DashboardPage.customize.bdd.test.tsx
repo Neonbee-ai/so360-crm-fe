@@ -98,18 +98,22 @@ describe('Given the CRM dashboard', () => {
             render(<DashboardPage />);
             await ready();
             fireEvent.click(screen.getByRole('button', { name: 'Customize dashboard' }));
-            const panel = screen.getByRole('dialog', { name: 'Customize Dashboard' });
+            const panel = await screen.findByRole('dialog', { name: 'Customize Dashboard' });
             fireEvent.click(within(panel).getByRole('button', { name: 'Hide Active reminders' }));
             expect(screen.queryByText('Active Reminders')).toBeNull();
             expect(within(panel).getByRole('button', { name: 'Show Active reminders' })).toHaveAttribute('aria-pressed', 'false');
             // The icon follows the state: eye-off for a hidden widget, eye for visible ones (Pulse 946bd3a5).
-            expect(within(panel).getByRole('button', { name: 'Show Active reminders' }).querySelector('svg.lucide-eye-off')).not.toBeNull();
-            expect(within(panel).getByRole('button', { name: 'Hide KPI cards' }).querySelector('svg.lucide-eye')).not.toBeNull();
-            // Undo restores the widget and its icon.
-            fireEvent.click(within(panel).getByRole('button', { name: 'Undo' }));
-            expect(within(panel).getByRole('button', { name: 'Hide Active reminders' }).querySelector('svg.lucide-eye')).not.toBeNull();
+            expect(within(panel).getByRole('button', { name: 'Show Active reminders' }).querySelector('[data-testid="icon-EyeOff"]')).not.toBeNull();
+            expect(within(panel).getByRole('button', { name: 'Hide KPI cards' }).querySelector('[data-testid="icon-Eye"]')).not.toBeNull();
             await waitFor(() => expect(grid.save).toHaveBeenCalledWith(
                 expect.objectContaining({ hidden: ['reminders'] }),
+                'crm_dashboard_layout',
+            ), { timeout: 2000 });
+            // Undo restores the widget and its icon, and the restored layout is saved too.
+            fireEvent.click(within(panel).getByRole('button', { name: 'Undo' }));
+            expect(within(panel).getByRole('button', { name: 'Hide Active reminders' }).querySelector('[data-testid="icon-Eye"]')).not.toBeNull();
+            await waitFor(() => expect(grid.save).toHaveBeenLastCalledWith(
+                expect.objectContaining({ hidden: [] }),
                 'crm_dashboard_layout',
             ), { timeout: 2000 });
         });
