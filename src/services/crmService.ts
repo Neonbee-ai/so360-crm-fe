@@ -1188,6 +1188,8 @@ export interface EntityTimelineEvent {
     group_key: string;
     /** G8 Client 360: normalized interaction type (call, whatsapp, email, meeting, task, note, document, booking, …). */
     type?: string;
+    /** Display-safe context: enquiry product fields, or a StoreFront checkout note's order (source 'storefront_checkout'). */
+    metadata?: Record<string, string>;
 }
 
 export interface EntityTimelineSummary {
