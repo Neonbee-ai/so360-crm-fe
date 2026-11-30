@@ -53,6 +53,13 @@ export function inboxThreadHref(event: EntityTimelineEvent): string | null {
         : null;
 }
 
+/** Order reference of a StoreFront checkout note (Pulse 9b4da605), else null. */
+export function checkoutNoteOrderRef(event: EntityTimelineEvent): string | null {
+    const m = event.metadata;
+    if (!m || m.source !== 'storefront_checkout') return null;
+    return m.order_number || m.order_id || null;
+}
+
 /** Only http(s) URLs become links; anything else (javascript:, data:) stays text. */
 export function safeHttpUrl(u?: string): string | null {
     if (!u) return null;
@@ -85,6 +92,7 @@ const TimelineEventCard: React.FC<Props> = ({ event, isPinned, onTogglePin, onEd
     const formatters = useCRMFormatters();
     const link = relatedLink(event);
     const inboxHref = inboxThreadHref(event);
+    const orderRef = checkoutNoteOrderRef(event);
     const canManage = event.related_type === 'activity' && (onEdit || onDelete);
 
     const body = (
@@ -93,6 +101,9 @@ const TimelineEventCard: React.FC<Props> = ({ event, isPinned, onTogglePin, onEd
                 <div className="flex items-center gap-2">
                     <span className="text-xs font-medium text-fg leading-tight">{event.title}</span>
                     <Badge size="sm" tone="neutral">{event.module}</Badge>
+                    {orderRef && (
+                        <span data-testid="timeline-order-ref"><Badge size="sm" tone="info">{`Storefront order ${orderRef}`}</Badge></span>
+                    )}
                 </div>
                 <span className="text-xs text-fg-muted font-mono shrink-0">{formatters.formatDateTime(event.created_at)}</span>
             </div>
