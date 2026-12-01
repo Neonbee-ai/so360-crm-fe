@@ -22,6 +22,7 @@ import { crmService } from '../services/crmService';
 import { ratingService, type RatingCategory } from '../services/salesConfigService';
 import { Lead, User } from '../types/crm';
 import { useCrmFeatureFlag, RE_FLAGS } from '../hooks/useCrmFeatureFlag';
+import { ENQUIRY_SOURCES, ENQUIRY_SOURCE_FLAG } from '../constants/enquirySources';
 import { LeadsDataGrid, GridContext } from '../components/leads/LeadsDataGrid';
 import { withResolvedOwner } from '../utils/resolveLeadOwner';
 import { countActiveRules, type FilterGroup } from '../components/leads/leadFilterModel';
@@ -139,6 +140,7 @@ const LeadsPage = () => {
   const [leadSources, setLeadSources] = useState<string[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const ratingEnabled = useCrmFeatureFlag('submodule:crm:lead_rating');
+  const sourceFilterEnabled = useCrmFeatureFlag(ENQUIRY_SOURCE_FLAG);
   const [ratings, setRatings] = useState<RatingCategory[]>([]);
   useEffect(() => {
     if (!ratingEnabled) { setRatings([]); return; }
@@ -262,7 +264,7 @@ const LeadsPage = () => {
 
   const leadsQuery = useMemo(
     () => buildLeadsQuery({ ...filters, search: debouncedSearch }, advancedFilter),
-    [filters.status, filters.owner, filters.creator, filters.rating, filters.dateRange,
+    [filters.status, filters.owner, filters.creator, filters.rating, filters.sourceType, filters.dateRange,
       filters.customDateStart, filters.customDateEnd, debouncedSearch, advancedFilter],
   );
   // Sandbox shows at most `sandboxEntryLimit` rows overall: cap the window, not the page size.
@@ -670,6 +672,7 @@ const LeadsPage = () => {
       { key: 'customDates', label: 'Custom dates', type: 'daterange' },
       { key: 'creator', label: 'Created by', type: 'select', options: users.map((u) => ({ value: u.id, label: u.full_name })) },
       ...(ratingEnabled && ratings.length > 0 ? [{ key: 'rating', label: 'Rating', type: 'select' as const, options: ratings.map((r) => ({ value: r.id, label: r.label })) }] : []),
+      ...(sourceFilterEnabled ? [{ key: 'sourceType', label: 'Enquiry source', type: 'select' as const, options: ENQUIRY_SOURCES }] : []),
       {
         key: 'advanced', label: 'Advanced', type: 'custom',
         formatValue: () => `Advanced (${advancedFilter ? countActiveRules(advancedFilter) : 0})`,
@@ -687,6 +690,7 @@ const LeadsPage = () => {
       ...(filters.customDateStart || filters.customDateEnd ? { customDates: { start: filters.customDateStart, end: filters.customDateEnd } } : {}),
       ...(filters.creator !== 'All' ? { creator: filters.creator } : {}),
       ...(filters.rating !== 'All' ? { rating: filters.rating } : {}),
+      ...(filters.sourceType && filters.sourceType !== 'All' ? { sourceType: filters.sourceType } : {}),
       ...(advancedFilter ? { advanced: 'on' } : {}),
     } as FilterValues,
     onChange: (next: FilterValues) => {
@@ -698,6 +702,7 @@ const LeadsPage = () => {
         owner: (next.owner as string) || 'All',
         creator: (next.creator as string) || 'All',
         rating: (next.rating as string) || 'All',
+        sourceType: (next.sourceType as string) || 'All',
         customDateStart: cd?.start ?? '',
         customDateEnd: cd?.end ?? '',
         dateRange: cd && (cd.start || cd.end) ? 'Custom' : ((next.dateRange as string) || 'All'),

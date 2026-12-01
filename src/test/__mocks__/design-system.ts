@@ -446,6 +446,7 @@ export const GridItem = passthrough('grid-item');
 export const Grid: any = passthrough('grid');
 Grid.Item = GridItem;
 export const Stack = passthrough('stack');
+export const Cluster = passthrough('cluster');
 export const Region = ({ title, description, actions, children, 'data-testid': testId }: any) =>
   React.createElement('section', { 'data-testid': testId ?? 'region' },
     title ? React.createElement('h2', null, title) : null,

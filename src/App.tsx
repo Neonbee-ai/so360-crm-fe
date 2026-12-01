@@ -176,6 +176,7 @@ const loadDealDetailPage = () => import('./pages/DealDetailPage');
 const DashboardPage = lazy(loadDashboardPage);
 const Customer360Page = lazy(loadCustomer360Page);
 const LeadsPage = lazy(loadLeadsPage);
+const EnquiryReconcilePage = lazy(() => import('./pages/EnquiryReconcilePage'));
 const PipelinePage = lazy(loadPipelinePage);
 const LeadDetailPage = lazy(loadLeadDetailPage);
 const DealDetailPage = lazy(loadDealDetailPage);
@@ -257,6 +258,7 @@ const App = () => {
                     <Route path="/" element={<Navigate to="dashboard" replace />} />
                     <Route path="dashboard" element={<PermissionGuard permission='crm.dashboard.view'><DashboardPage /></PermissionGuard>} />
                     <Route path="leads" element={<PermissionGuard permission='leads.read'><FlagGuard flagKey="submodule:crm:leads"><LeadsPage /></FlagGuard></PermissionGuard>} />
+                    <Route path="enquiries/reconcile" element={<PermissionGuard permission='crm.enquiries.reconcile'><FlagGuard flagKey="action:crm:enquiry_reconcile"><EnquiryReconcilePage /></FlagGuard></PermissionGuard>} />
                     <Route path="leads/:id" element={<PermissionGuard permission='leads.read'><FlagGuard flagKey="submodule:crm:leads"><LeadDetailPage /></FlagGuard></PermissionGuard>} />
                     <Route path="partners" element={<PermissionGuard permission={['companies.read', 'partners.manage']}><FlagGuard flagKey="submodule:crm:partners"><PartnersPage /></FlagGuard></PermissionGuard>} />
                     <Route path="partners/:id" element={<PermissionGuard permission={['companies.read', 'partners.manage']}><FlagGuard flagKey="submodule:crm:partners"><PartnerDetailPage /></FlagGuard></PermissionGuard>} />
