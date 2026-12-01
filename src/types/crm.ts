@@ -162,6 +162,8 @@ export interface Activity {
     notes: string;
     date: string;
     follow_up_date?: string;
+    /** Structured context (StoreFront enquiry: submission_id, form_id, source_type, product). */
+    metadata?: Record<string, any> | null;
     author: User;
     created_at: string;
 }
