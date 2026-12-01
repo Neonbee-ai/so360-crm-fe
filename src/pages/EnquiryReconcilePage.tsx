@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import {
-  Badge, Button, Cluster, DataTable, Drawer, EmptyState, IconButton, ListPageTemplate, Stack, toast,
+  Badge, Button, Card, DataTable, Drawer, EmptyState, IconButton, ListPageTemplate, Stack, toast,
   type DataTableColumn,
 } from '@so360/design-system';
 import {
@@ -112,12 +112,12 @@ export default function EnquiryReconcilePage() {
       >
         {selected && (
           <Stack gap="default">
-            <Stack gap="tight" className="rounded-nb-md border border-line bg-surface p-4">
-              <Cluster gap="tight">
-                <Badge tone="primary" size="sm">{enquirySourceLabel(selected.source_type) || selected.form_name || 'Enquiry'}</Badge>
-              </Cluster>
+            <Card
+              title={enquirySourceLabel(selected.source_type) || selected.form_name || 'Enquiry'}
+              data-testid="enquiry-message"
+            >
               <span className="whitespace-pre-wrap text-nb-sm text-fg">{selected.message_preview || '—'}</span>
-            </Stack>
+            </Card>
             <span className="text-nb-sm font-medium text-fg-subtle">Pick the record this person is</span>
             <DataTable columns={candidateColumns} rows={selected.candidates} rowKey={(c) => c.id} />
             <Button
