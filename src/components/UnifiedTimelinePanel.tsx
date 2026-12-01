@@ -9,6 +9,8 @@ import { Badge, EmptyState, ListFilters, type ListFilterConfig, type FilterValue
 import { Activity, Note, Task, Attachment } from '../types/crm';
 import { useCRMFormatters } from '../utils/formatters';
 import { useConfirm } from '@so360/design-system';
+import { useCrmFeatureFlag } from '../hooks/useCrmFeatureFlag';
+import { ENQUIRY_SOURCES, ENQUIRY_SOURCE_FLAG, activitySourceOf, enquirySourceLabel, formResponseHref } from '../constants/enquirySources';
 
 export type TimelineItemType = 'activity' | 'note' | 'task' | 'document';
 
@@ -57,6 +59,8 @@ const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
     const [confirm, confirmDialog] = useConfirm();
     const formatters = useCRMFormatters();
     const [filterType, setFilterType] = useState<'all' | TimelineItemType>('all');
+    const [filterSource, setFilterSource] = useState<string>('all');
+    const sourceFilterEnabled = useCrmFeatureFlag(ENQUIRY_SOURCE_FLAG);
     const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
     const [expandedActivityId, setExpandedActivityId] = useState<string | null>(null);
     const [showSortDropdown, setShowSortDropdown] = useState(false);
@@ -122,10 +126,13 @@ const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
 
     // Filter items
     const filteredItems = useMemo(() => {
-        return filterType === 'all'
+        const byType = filterType === 'all'
             ? allItems
             : allItems.filter((item) => item.type === filterType);
-    }, [allItems, filterType]);
+        if (!sourceFilterEnabled || filterSource === 'all') return byType;
+        return byType.filter((item) => item.type === 'activity'
+            && activitySourceOf((item.data as Activity).metadata) === filterSource);
+    }, [allItems, filterType, filterSource, sourceFilterEnabled]);
 
     // Sort items
     const sortedItems = useMemo(() => {
@@ -193,6 +200,19 @@ const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
                                 <p className="text-sm font-medium text-fg">
                                     {activity.type || 'Activity'}
                                 </p>
+                                {enquirySourceLabel(activitySourceOf(activity.metadata)) && (
+                                    <Badge tone="primary" size="sm">{enquirySourceLabel(activitySourceOf(activity.metadata))}</Badge>
+                                )}
+                                {formResponseHref(activity.metadata) && (
+                                    <a
+                                        href={formResponseHref(activity.metadata)!}
+                                        className="ml-2 inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                                        data-testid="form-response-link"
+                                        onClick={(e) => e.stopPropagation()}
+                                    >
+                                        View form response <ExternalLink size={12} />
+                                    </a>
+                                )}
                                 {activity.notes && (
                                     <p className="text-xs text-fg-subtle mt-2 whitespace-pre-wrap line-clamp-2">
                                         {activity.notes}
@@ -325,10 +345,17 @@ const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
                     value: t, label: t.charAt(0).toUpperCase() + t.slice(1) + 's',
                 })),
             },
+            ...(sourceFilterEnabled ? [{ key: 'source', label: 'Enquiry source', type: 'select' as const, options: ENQUIRY_SOURCES }] : []),
         ],
-        values: (filterType === 'all' ? {} : { type: filterType }) as FilterValues,
-        onChange: (next: FilterValues) => setFilterType(((next.type as string) || 'all') as 'all' | TimelineItemType),
-        onClear: () => setFilterType('all'),
+        values: {
+            ...(filterType === 'all' ? {} : { type: filterType }),
+            ...(filterSource === 'all' ? {} : { source: filterSource }),
+        } as FilterValues,
+        onChange: (next: FilterValues) => {
+            setFilterType(((next.type as string) || 'all') as 'all' | TimelineItemType);
+            setFilterSource((next.source as string) || 'all');
+        },
+        onClear: () => { setFilterType('all'); setFilterSource('all'); },
     };
 
     const isEmpty = allItems.length === 0;
