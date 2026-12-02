@@ -34,6 +34,14 @@ import type { DataTableColumn } from '@so360/design-system';
  * bases by default for the same reason, and the basis line says so explicitly
  * when an exclusion applied.
  */
+const currentMonthRange = () => {
+  const now = new Date();
+  return {
+    start: new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10),
+    end: new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().slice(0, 10),
+  };
+};
+
 export default function CompensationPage() {
   const shell = useShellBridge();
   const [rules, setRules] = useState<any[]>([]);
@@ -188,7 +196,7 @@ export default function CompensationPage() {
             ),
             formatValue: () => 'Person selected',
           },
-          { key: 'period', label: 'Period', type: 'daterange', presets: true },
+          { key: 'period', label: 'Period', type: 'daterange', presets: true, default: currentMonthRange() },
         ],
         values: { ...(personId ? { person: personId } : {}), ...(periodStart || periodEnd ? { period: { start: periodStart, end: periodEnd } } : {}) },
         onChange: (next) => {
