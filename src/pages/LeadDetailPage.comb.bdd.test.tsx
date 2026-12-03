@@ -413,3 +413,14 @@ describe('Feature: LeadDetailPage owner picker (Comb Button)', () => {
     });
   });
 });
+
+describe('Feature: LeadDetailPage title-area glyph size', () => {
+  it('Given a lead / When the page renders / Then the status edit glyph in the title area is 16px, not 12px', async () => {
+    render(<LeadDetailPage />);
+    await waitFor(() => expect(screen.getByText('Acme Corp')).toBeInTheDocument());
+    const badge = screen.getByText('New');
+    const glyph = badge.closest('div.group')!.querySelector('svg')!;
+    expect(glyph.getAttribute('width')).toBe('16');
+    expect(glyph.getAttribute('height')).toBe('16');
+  });
+});

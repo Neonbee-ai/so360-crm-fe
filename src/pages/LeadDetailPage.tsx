@@ -624,7 +624,7 @@ const LeadDetailPage = () => {
         <div className="flex items-center gap-2 group cursor-pointer" onClick={() => setIsChangingStatus(true)}>
             <Badge size="sm" tone={statusTone}>{lead.status}</Badge>
             {lead.type === 'partner' && <Badge size="sm" tone="primary">Partner</Badge>}
-            <Edit2 size={12} className="text-fg-subtle opacity-0 group-hover:opacity-100 transition-opacity" />
+            <Edit2 size={16} className="text-fg-subtle opacity-0 group-hover:opacity-100 transition-opacity" />
         </div>
     );
 
