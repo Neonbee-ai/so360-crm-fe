@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, Fragment } from 'react';
 import {
     Clock, MessageCircle, CheckCircle2, File, ChevronDown,
     Edit2, Trash2, Download, Eye, Plus, UploadCloud,
@@ -10,7 +10,7 @@ import { Activity, Note, Task, Attachment } from '../types/crm';
 import { useCRMFormatters } from '../utils/formatters';
 import { useConfirm } from '@so360/design-system';
 import { useCrmFeatureFlag } from '../hooks/useCrmFeatureFlag';
-import { ENQUIRY_SOURCES, ENQUIRY_SOURCE_FLAG, activitySourceOf, enquirySourceLabel, formResponseHref } from '../constants/enquirySources';
+import { ENQUIRY_SOURCES, ENQUIRY_SOURCE_FLAG, activitySourceOf, enquirySourceLabel, formResponseHref, enquiryAnswerRows, safeHttpUrl } from '../constants/enquirySources';
 
 export type TimelineItemType = 'activity' | 'note' | 'task' | 'document';
 
@@ -190,6 +190,8 @@ const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
             case 'activity': {
                 const activity = item.data as Activity;
                 const isExpanded = expandedActivityId === item.id;
+                const answerRows = enquiryAnswerRows(activity.metadata);
+                const pageUrl = safeHttpUrl(activity.metadata?.page_url);
                 return (
                     <div
                         className="cursor-pointer hover:bg-surface-high rounded-nb transition-colors p-2 -mx-2"
@@ -213,10 +215,31 @@ const UnifiedTimelinePanel: React.FC<UnifiedTimelinePanelProps> = ({
                                         View form response <ExternalLink size={12} />
                                     </a>
                                 )}
-                                {activity.notes && (
+                                {answerRows.length > 0 ? (
+                                    <dl className="mt-2 grid grid-cols-1 gap-x-3 gap-y-1 text-xs sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]" data-testid="enquiry-answers">
+                                        {answerRows.map(([label, value]) => (
+                                            <Fragment key={label}>
+                                                <dt className="font-medium text-fg-muted break-words [overflow-wrap:anywhere]">{label}</dt>
+                                                <dd className="text-fg-subtle whitespace-pre-wrap break-words [overflow-wrap:anywhere] mb-1 sm:mb-0">{value}</dd>
+                                            </Fragment>
+                                        ))}
+                                    </dl>
+                                ) : activity.notes && (
                                     <p className="text-xs text-fg-subtle mt-2 whitespace-pre-wrap line-clamp-2">
                                         {activity.notes}
                                     </p>
+                                )}
+                                {pageUrl && (
+                                    <a
+                                        href={pageUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="mt-2 inline-flex max-w-full items-center gap-1 text-xs text-primary hover:underline break-all"
+                                        data-testid="enquiry-page-link"
+                                        onClick={(e) => e.stopPropagation()}
+                                    >
+                                        <span className="break-all">{pageUrl}</span> <ExternalLink size={12} className="shrink-0" />
+                                    </a>
                                 )}
                             </div>
                             {activity.notes && (
