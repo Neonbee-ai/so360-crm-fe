@@ -30,7 +30,14 @@ export interface DlCustomFieldsPanelProps {
     /** Controlled create form: inputs always editable, host sends `values` in its create body. */
     mode?: 'create' | 'edit';
     onValuesChange?: (next: Record<string, unknown>) => void;
+    /** Opens the dataset's field configuration. Defaults to a shell navigation. */
+    onOpenDataSettings?: () => void;
 }
+
+/** Shell route where an admin configures the fields of a dataset (datasets.manage). */
+export const dataSettingsPathFor = (entity: DlEntity) => `/settings/data/${datasetCodeFor(entity)}`;
+
+export const NO_CUSTOM_FIELDS_MSG = 'No custom fields are configured yet. Add them in Data settings; ask an admin if you cannot open it.';
 
 export const VALIDATION_UNAVAILABLE_MSG = 'Custom field validation is unavailable right now. Please try again.';
 
@@ -39,7 +46,7 @@ export const VALIDATION_UNAVAILABLE_MSG = 'Custom field validation is unavailabl
  * `crm.lead` / `crm.deal`. 409 -> the design-system panel shows its conflict
  * banner and `reload` refetches; 503 -> "validation unavailable, try again".
  */
-export function DlCustomFieldsPanel({ entity, recordId, values, version, save, reload, canEdit = true, mode, onValuesChange, title }: DlCustomFieldsPanelProps) {
+export function DlCustomFieldsPanel({ entity, recordId, values, version, save, reload, canEdit = true, mode, onValuesChange, title, onOpenDataSettings }: DlCustomFieldsPanelProps) {
 
     const { fields, isLoading, error } = useDatasetSchema(datasetCodeFor(entity));
     const dlFields = useMemo(() => (fields as any[]).filter((f) => !f.is_system), [fields]);
@@ -53,6 +60,21 @@ export function DlCustomFieldsPanel({ entity, recordId, values, version, save, r
         return (
             <Banner variant="danger" data-testid="dl-cf-schema-error">
                 Could not load custom fields. Reload the page to try again.
+            </Banner>
+        );
+    }
+
+    if (dlFields.length === 0) {
+        return (
+            <Banner
+                variant="info"
+                data-testid="dl-cf-empty"
+                action={{
+                    label: 'Configure fields',
+                    onClick: () => (onOpenDataSettings ? onOpenDataSettings() : window.location.assign(dataSettingsPathFor(entity))),
+                }}
+            >
+                {NO_CUSTOM_FIELDS_MSG}
             </Banner>
         );
     }
