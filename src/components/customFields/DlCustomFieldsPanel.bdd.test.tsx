@@ -2,7 +2,7 @@
  * BDD specs for DlCustomFieldsPanel (CRM lead/deal custom fields on the Core data layer).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import React from 'react';
 
 const schemaState = vi.hoisted(() => ({
@@ -19,14 +19,19 @@ vi.mock('@so360/shell-context', () => ({
 }));
 
 vi.mock('@so360/design-system', () => ({
-  Banner: ({ children, ...p }: any) => <div role="alert" data-testid={p['data-testid']}>{children}</div>,
+  Banner: ({ children, action, ...p }: any) => (
+    <div role="alert" data-testid={p['data-testid']}>
+      {children}
+      {action && <button onClick={action.onClick}>{action.label}</button>}
+    </div>
+  ),
   CustomFieldsPanel: (p: any) => {
     panelProps.current = p;
     return <div data-testid="cf-panel">{p.fields.map((f: any) => f.field_key).join(',')}</div>;
   },
 }));
 
-import { DlCustomFieldsPanel, VALIDATION_UNAVAILABLE_MSG } from './DlCustomFieldsPanel';
+import { DlCustomFieldsPanel, VALIDATION_UNAVAILABLE_MSG, NO_CUSTOM_FIELDS_MSG, dataSettingsPathFor } from './DlCustomFieldsPanel';
 
 const FIELDS = [
   { field_key: 'budget', label: 'Budget', field_type: 'number' },
@@ -133,5 +138,34 @@ describe('DlCustomFieldsPanel', () => {
     expect(panelProps.current.mode).toBe('create');
     expect(panelProps.current.values).toEqual({ budget: 2 });
     expect(panelProps.current.onValuesChange).toBe(onValuesChange);
+  });
+});
+
+describe('DlCustomFieldsPanel empty state', () => {
+  it('Given no custom fields (only system ones) / When rendered / Then a clear empty state shows instead of the panel', () => {
+    schemaState.value = { fields: [{ field_key: 'sys', label: 'System', field_type: 'text', is_system: true }], isLoading: false, error: null };
+    renderPanel();
+    expect(screen.getByTestId('dl-cf-empty').textContent).toContain(NO_CUSTOM_FIELDS_MSG);
+    expect(screen.queryByTestId('cf-panel')).toBeNull();
+  });
+
+  it('Given an empty schema / When Configure fields is clicked / Then onOpenDataSettings is called', () => {
+    schemaState.value = { fields: [], isLoading: false, error: null };
+    const onOpenDataSettings = vi.fn();
+    renderPanel({ onOpenDataSettings });
+    fireEvent.click(screen.getByText('Configure fields'));
+    expect(onOpenDataSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given an empty schema and no handler / When Configure fields is clicked / Then it navigates to the dataset editor in Data settings', () => {
+    schemaState.value = { fields: [], isLoading: false, error: null };
+    const assign = vi.fn();
+    const orig = window.location;
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...orig, assign } });
+    renderPanel();
+    fireEvent.click(screen.getByText('Configure fields'));
+    expect(assign).toHaveBeenCalledWith('/settings/data/crm.lead');
+    expect(dataSettingsPathFor('deal')).toBe('/settings/data/crm.deal');
+    Object.defineProperty(window, 'location', { configurable: true, value: orig });
   });
 });
