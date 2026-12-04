@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { activitySourceOf, enquirySourceLabel, formResponseHref } from './enquirySources';
+import { activitySourceOf, enquirySourceLabel, formResponseHref, safeHttpUrl, enquiryAnswerRows, ENQUIRY_SOURCES } from './enquirySources';
 import { buildLeadsQuery, DEFAULT_FILTERS } from '../pages/leadsListQuery';
 
 const F = '11111111-1111-4111-8111-111111111111';
@@ -36,5 +36,51 @@ describe('leads list source filter', () => {
   });
   it('Given All / When built / Then nothing is sent', () => {
     expect(buildLeadsQuery({ ...DEFAULT_FILTERS, sourceType: 'All' }, null)).toEqual({});
+  });
+});
+
+describe('new StoreFront sources (Pulse 02894917)', () => {
+  it.each([
+    ['storefront_newsletter', 'StoreFront - Newsletter'],
+    ['storefront_back_in_stock', 'StoreFront - Back in Stock'],
+    ['storefront_review', 'StoreFront - Review'],
+    ['storefront_quote', 'StoreFront - Quote request'],
+    ['storefront_prescription', 'StoreFront - Prescription'],
+  ])('Given %s / When labelling and resolving / Then it reads %s and is a filter option', (v, label) => {
+    expect(enquirySourceLabel(v)).toBe(label);
+    expect(activitySourceOf({ source_type: v })).toBe(v);
+    expect(ENQUIRY_SOURCES.some((s) => s.value === v)).toBe(true);
+  });
+});
+
+describe('safeHttpUrl', () => {
+  it('Given http and https urls / Then they are returned', () => {
+    expect(safeHttpUrl('https://shop.example/p?a=1')).toBe('https://shop.example/p?a=1');
+    expect(safeHttpUrl('http://shop.example/')).toBe('http://shop.example/');
+  });
+  it('Given javascript:, data: or garbage / Then null', () => {
+    expect(safeHttpUrl('javascript:alert(1)')).toBeNull();
+    expect(safeHttpUrl('data:text/html,<b>x</b>')).toBeNull();
+    expect(safeHttpUrl('not a url')).toBeNull();
+    expect(safeHttpUrl('')).toBeNull();
+    expect(safeHttpUrl(42)).toBeNull();
+  });
+});
+
+describe('enquiryAnswerRows', () => {
+  it('Given answers and an order / Then rows follow the order, unlisted labels trail', () => {
+    expect(enquiryAnswerRows({ answers: { A: '1', B: '2', C: '3' }, answers_order: ['C', 'A'] })).toEqual([['C', '3'], ['A', '1'], ['B', '2']]);
+  });
+  it('Given an order naming a missing label / Then it is ignored', () => {
+    expect(enquiryAnswerRows({ answers: { A: '1' }, answers_order: ['Z', 'A'] })).toEqual([['A', '1']]);
+  });
+  it('Given no answers, an empty object, an array or null metadata / Then no rows', () => {
+    expect(enquiryAnswerRows({})).toEqual([]);
+    expect(enquiryAnswerRows({ answers: {} })).toEqual([]);
+    expect(enquiryAnswerRows({ answers: ['x'] })).toEqual([]);
+    expect(enquiryAnswerRows(null)).toEqual([]);
+  });
+  it('Given blank and non-string values / Then blanks are dropped and objects stringified', () => {
+    expect(enquiryAnswerRows({ answers: { A: '  ', B: null, C: { x: 1 } } })).toEqual([['C', '{"x":1}']]);
   });
 });

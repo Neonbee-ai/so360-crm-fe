@@ -8,6 +8,11 @@ export const ENQUIRY_SOURCES: { value: string; label: string }[] = [
   { value: 'storefront_contact_us', label: 'StoreFront - Contact Us' },
   { value: 'storefront_product_enquiry', label: 'StoreFront - Product enquiry' },
   { value: 'storefront_checkout', label: 'StoreFront - Checkout' },
+  { value: 'storefront_newsletter', label: 'StoreFront - Newsletter' },
+  { value: 'storefront_back_in_stock', label: 'StoreFront - Back in Stock' },
+  { value: 'storefront_review', label: 'StoreFront - Review' },
+  { value: 'storefront_quote', label: 'StoreFront - Quote request' },
+  { value: 'storefront_prescription', label: 'StoreFront - Prescription' },
 ];
 
 export const enquirySourceLabel = (value?: string | null): string | null =>
@@ -29,4 +34,30 @@ export function formResponseHref(metadata?: Record<string, any> | null): string 
   const sub = metadata?.submission_id;
   if (typeof form !== 'string' || typeof sub !== 'string' || !UUID.test(form) || !UUID.test(sub)) return null;
   return `/forms/responses/${form}?submission=${sub}`;
+}
+
+/** Only http(s) URLs may become links (blocks javascript:, data:, etc.). Returns the normalised href or null. */
+export function safeHttpUrl(raw?: unknown): string | null {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  try {
+    const u = new URL(raw.trim());
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Submission answers of an enquiry activity as [label, value] rows, in answers_order first
+ * (labels not listed follow in object order). Empty when metadata carries no answers.
+ */
+export function enquiryAnswerRows(metadata?: Record<string, any> | null): [string, string][] {
+  const answers = metadata?.answers;
+  if (!answers || typeof answers !== 'object' || Array.isArray(answers)) return [];
+  const keys = Object.keys(answers);
+  const order: string[] = Array.isArray(metadata?.answers_order) ? metadata!.answers_order.filter((k: unknown) => typeof k === 'string') : [];
+  const ordered = [...new Set([...order.filter((k) => k in answers), ...keys])];
+  return ordered
+    .map((k): [string, string] => [k, typeof answers[k] === 'string' ? answers[k] : answers[k] == null ? '' : JSON.stringify(answers[k])])
+    .filter(([, v]) => v.trim() !== '');
 }
