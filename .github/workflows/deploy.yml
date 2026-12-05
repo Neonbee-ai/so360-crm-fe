@@ -2,7 +2,7 @@ name: Deploy CRM Frontend
 
 on:
   push:
-    branches: [develop, qa, 'feat/**', 'fix/**']
+    branches: [qa, 'feat/**', 'fix/**']
   workflow_dispatch:
   delete:
 
@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name != 'delete' && !startsWith(github.ref, 'refs/heads/feat/') && !startsWith(github.ref, 'refs/heads/fix/')
+    if: github.event_name != 'delete' && !startsWith(github.ref, 'refs/heads/feat/') && !startsWith(github.ref, 'refs/heads/fix/') && github.ref != 'refs/heads/develop'
     uses: Neonbee-ai/neonbee-devops/.github/workflows/neonbee-deploy-vite-mfe.yml@main
     with:
       service_name: crm-fe
