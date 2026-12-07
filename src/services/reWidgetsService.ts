@@ -51,6 +51,8 @@ export interface AgentLeaderboardEntry {
     won_value: number;
     /** Owned leads that ended in a won deal, 0–100 (one decimal). */
     conversion_rate: number;
+    /** Won ÷ (won + lost) deals, 0–100 (one decimal). Absent on an older crm-be. */
+    win_rate?: number;
 }
 
 /** Label for an agent row that arrives without a name. */
@@ -121,6 +123,7 @@ export function normalizeREWidgets(raw: any, now: Date = new Date()): REWidgetsD
                 deals_won: num(r.deals_won),
                 won_value: num(r.won_value),
                 conversion_rate: num(r.conversion_rate),
+                win_rate: r.win_rate == null ? undefined : num(r.win_rate),
             })),
     };
 }

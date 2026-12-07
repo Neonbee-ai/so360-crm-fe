@@ -323,6 +323,11 @@ export interface DealFilters {
     owner_id?: string;
     lead_id?: string;
     company_name?: string;
+    /** Outcome: open = not won/lost; closed = won + lost. Used by dashboard KPI drill-down. */
+    status?: 'open' | 'won' | 'lost' | 'closed';
+    /** ISO close-date window for won / lost / closed outcomes. */
+    closed_from?: string;
+    closed_to?: string;
 }
 
 // Quote Types

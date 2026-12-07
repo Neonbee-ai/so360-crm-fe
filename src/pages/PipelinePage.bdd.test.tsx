@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
@@ -24,8 +24,10 @@ vi.mock('../services/crmService', () => ({
 }));
 
 const mockNavigate = vi.fn();
+const mockSetSearchParams = vi.fn();
 vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
+  useSearchParams: () => [new URLSearchParams(window.location.search), mockSetSearchParams],
 }));
 
 vi.mock('@so360/shell-context', async (importOriginal) => ({ ...(await importOriginal<any>()),
@@ -220,6 +222,57 @@ describe('PipelinePage', () => {
         const lastCall = mockGetPipeline.mock.calls[mockGetPipeline.mock.calls.length - 1];
         expect(lastCall[0]).toEqual({ owner_id: 'u1' });
       });
+    });
+  });
+
+  describe('Given a dashboard KPI drill-down URL (Pulse ee6837f2)', () => {
+    afterEach(() => { window.history.pushState({}, '', '/'); });
+
+    it('When opened with status=won and a close window / Then the board is fetched with those filters and a chip shows', async () => {
+      window.history.pushState({}, '', '/pipeline?status=won&closed_from=2026-01-01T00:00:00.000Z&closed_to=2026-12-31T23:59:59.000Z');
+      render(<PipelinePage />);
+      await waitFor(() => {
+        const last = mockGetPipeline.mock.calls[mockGetPipeline.mock.calls.length - 1];
+        expect(last[0]).toMatchObject({ status: 'won', closed_from: '2026-01-01T00:00:00.000Z', closed_to: '2026-12-31T23:59:59.000Z' });
+      });
+      expect(screen.getByTestId('pipeline-drilldown-chip')).toHaveTextContent('Won deals');
+    });
+
+    it('When the chip is cleared / Then the status filter is removed and the URL is cleaned', async () => {
+      window.history.pushState({}, '', '/pipeline?status=open');
+      render(<PipelinePage />);
+      const chip = await screen.findByTestId('pipeline-drilldown-chip');
+      fireEvent.click(chip);
+      await waitFor(() => expect(screen.queryByTestId('pipeline-drilldown-chip')).toBeNull());
+      expect(mockSetSearchParams).toHaveBeenCalledTimes(1);
+      const [next, opts] = mockSetSearchParams.mock.calls[0];
+      expect(next.toString()).toBe('');
+      expect(opts).toEqual({ replace: true });
+    });
+
+    it('When cleared / Then unrelated query params are kept and only the drill-down keys are dropped', async () => {
+      window.history.pushState({}, '', '/pipeline?status=won&closed_from=2026-01-01T00:00:00.000Z&view=board');
+      render(<PipelinePage />);
+      fireEvent.click(await screen.findByTestId('pipeline-drilldown-chip'));
+      await waitFor(() => expect(mockSetSearchParams).toHaveBeenCalled());
+      expect(mockSetSearchParams.mock.calls[0][0].toString()).toBe('view=board');
+    });
+  });
+
+  describe('Given a ?lead= deep link from a 360 (Pulse ee6837f2)', () => {
+    afterEach(() => { window.history.pushState({}, '', '/'); });
+
+    it('When opened / Then the board is scoped to that lead, and clearing it removes only the lead param via the router', async () => {
+      window.history.pushState({}, '', '/pipeline?lead=L-9&view=board');
+      render(<PipelinePage />);
+      await waitFor(() => {
+        const last = mockGetPipeline.mock.calls[mockGetPipeline.mock.calls.length - 1];
+        expect(last[0]).toMatchObject({ lead_id: 'L-9' });
+      });
+      fireEvent.click(screen.getByTitle('Clear the customer scope'));
+      expect(mockSetSearchParams).toHaveBeenCalledTimes(1);
+      expect(mockSetSearchParams.mock.calls[0][0].toString()).toBe('view=board');
+      expect(mockSetSearchParams.mock.calls[0][1]).toEqual({ replace: true });
     });
   });
 

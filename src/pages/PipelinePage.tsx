@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { KanbanBoard } from '../components/kanban/KanbanBoard';
 import { crmService } from '../services/crmService';
 import { usePersistedState } from '../hooks/useListViewState';
@@ -18,6 +18,7 @@ import { DealFilters as Filters } from '../types/crm';
 import { useNotify, useActivity, useShellBridge } from '@so360/shell-context';
 import { useFillViewportHeight } from '../hooks/useFillViewportHeight';
 import { RE_FLAGS } from '../hooks/useCrmFeatureFlag';
+import { parseDrilldownParams, DRILLDOWN_LABEL } from '../utils/kpiDrilldown';
 import { useCanExport } from '../hooks/useCanExport';
 import { exportService } from '../services/exportService';
 import { planStageMove, isAlreadyClosedError } from '../utils/dealStageSync';
@@ -40,13 +41,14 @@ const PipelinePage = () => {
     const [filters, setFilters] = usePersistedState<Filters>('pipeline.filters', {});
     // A 360 deep-links here with ?lead=<id>. The API already supports
     // filters.lead_id, so scope the board instead of showing every deal — and
-    // show it as a chip the user can clear. Read from location.search (the page
-    // has no data-router dependency) so existing specs keep mounting it.
-    const scopedLeadId = new URLSearchParams(window.location.search).get('lead') || '';
+    // show it as a chip the user can clear. The query string comes from the
+    // router (useSearchParams), never window.location during render.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const scopedLeadId = searchParams.get('lead') || '';
     const clearScopedLead = () => {
-        const next = new URLSearchParams(window.location.search);
+        const next = new URLSearchParams(searchParams);
         next.delete('lead');
-        navigate(`${window.location.pathname}${next.toString() ? `?${next}` : ''}`, { replace: true });
+        setSearchParams(next, { replace: true });
         setFilters((f: Filters) => ({ ...f, lead_id: undefined }));
     };
     useEffect(() => {
@@ -55,6 +57,27 @@ const PipelinePage = () => {
         // Only when the incoming scope changes — never on every render.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [scopedLeadId]);
+    // A dashboard KPI card deep-links here with ?status=open|won|lost|closed
+    // (+ closed_from / closed_to). Same pattern as ?lead=: URL -> filters, shown
+    // as a chip the user can clear.
+    const drilldown = parseDrilldownParams(searchParams.toString());
+    const drillKey = `${drilldown.status ?? ''}|${drilldown.closed_from ?? ''}|${drilldown.closed_to ?? ''}`;
+    useEffect(() => {
+        if (!drilldown.status) return;
+        setFilters((f: Filters) => (
+            f.status === drilldown.status && f.closed_from === drilldown.closed_from && f.closed_to === drilldown.closed_to
+                ? f
+                : { ...f, status: drilldown.status, closed_from: drilldown.closed_from, closed_to: drilldown.closed_to }
+        ));
+        // Only when the incoming drill-down changes — never on every render.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [drillKey]);
+    const clearDrilldown = () => {
+        const next = new URLSearchParams(searchParams);
+        ['status', 'closed_from', 'closed_to'].forEach((k) => next.delete(k));
+        setSearchParams(next, { replace: true });
+        setFilters((f: Filters) => ({ ...f, status: undefined, closed_from: undefined, closed_to: undefined }));
+    };
     const dealFilterConfig = useDealFilterConfig(filters, setFilters);
     // Company moves out of the drawer into the toolbar search box (same `company_name` filter).
     const filterConfig = {
@@ -250,6 +273,14 @@ const PipelinePage = () => {
                 {scopedLeadId && (
                     <Button variant="ghost" size="sm" onClick={clearScopedLead} title="Clear the customer scope">
                         Scoped to this customer ×
+                    </Button>
+                )}
+                {filters.status && (
+                    <Button variant="ghost" size="sm" onClick={clearDrilldown} title="Clear the dashboard filter" data-testid="pipeline-drilldown-chip">
+                        {DRILLDOWN_LABEL[filters.status] ?? filters.status}
+                        {filters.closed_from || filters.closed_to
+                            ? ` · ${(filters.closed_from ?? '').slice(0, 10)} – ${(filters.closed_to ?? '').slice(0, 10)}`
+                            : ''} ×
                     </Button>
                 )}
                 <SearchInput
