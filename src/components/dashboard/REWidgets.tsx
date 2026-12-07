@@ -108,7 +108,7 @@ const REWidgetsInner: React.FC = () => {
                                 <span className="flex items-center gap-3 text-xs font-bold whitespace-nowrap">
                                     <span className="text-fg-subtle" title="Leads">{a.leads} leads</span>
                                     <span className="text-success" title="Deals won">{a.deals_won} won</span>
-                                    <span className="text-primary" title="Lead → won conversion">{a.conversion_rate}%</span>
+                                    <span className="text-primary" title={a.win_rate == null ? 'Lead → won conversion' : 'Win rate: won ÷ (won + lost) deals'}>{a.win_rate ?? a.conversion_rate}%</span>
                                     <span className="text-fg text-sm">{formatCurrency(a.won_value)}</span>
                                 </span>
                             </li>

@@ -362,7 +362,7 @@ export const Menu = ({ trigger, items = [], name, 'data-testid': testId }: any) 
         }, it.label))) : null);
 };
 export const KpiCard = ({ label, value, hint, onClick, 'data-testid': testId }: any) =>
-    React.createElement('div', { 'data-testid': testId, onClick }, React.createElement('span', null, label), React.createElement('span', null, value),
+    React.createElement('div', { 'data-testid': testId, onClick, ...(onClick ? { role: 'button', tabIndex: 0 } : {}) }, React.createElement('span', null, label), React.createElement('span', null, value),
         hint != null && hint !== false ? React.createElement('span', { 'data-slot': 'kpi-hint' }, hint) : null);
 export const StatusBadge = ({ status, label, 'data-testid': testId }: any) => React.createElement('span', { 'data-testid': testId, 'data-status': status }, label ?? status);
 export const Link = ({ children, ...rest }: any) => React.createElement('a', rest, children);

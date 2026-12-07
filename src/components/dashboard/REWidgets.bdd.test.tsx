@@ -226,6 +226,34 @@ describe('Given a shell that throws while rendering the widgets', () => {
     });
 });
 
+describe('Given the Top agents win % (Pulse 04f835e6)', () => {
+    beforeEach(() => { flags.on.add(FLAG); });
+
+    it('When an agent has won deals but 0% lead conversion / Then the win_rate is shown, not 0%', async () => {
+        mockGet.mockResolvedValue(normalizeREWidgets({
+            agent_leaderboard: [
+                { person_id: null, user_id: 'u1', name: 'Praveen', leads: 35, deals_won: 27, won_value: 192800, conversion_rate: 0, win_rate: 87.1 },
+                { person_id: null, user_id: 'u2', name: 'Dhanooj', leads: 0, deals_won: 1, won_value: 120000, conversion_rate: 0, win_rate: 100 },
+            ],
+        }));
+        render(<REWidgets />);
+        const card = await screen.findByTestId('re-widget-agents');
+        const rows = within(card).getAllByRole('listitem');
+        expect(within(rows[0]).getByText('87.1%')).toBeInTheDocument();
+        expect(within(rows[0]).queryByText('0%')).toBeNull();
+        expect(within(rows[1]).getByText('100%')).toBeInTheDocument();
+    });
+
+    it('When an older server sends no win_rate / Then the lead conversion is shown as before', async () => {
+        mockGet.mockResolvedValue(normalizeREWidgets({
+            agent_leaderboard: [{ user_id: 'u1', name: 'Solo', leads: 4, deals_won: 1, won_value: 5, conversion_rate: 25 }],
+        }));
+        render(<REWidgets />);
+        const card = await screen.findByTestId('re-widget-agents');
+        expect(within(card).getByText('25%')).toBeInTheDocument();
+    });
+});
+
 describe('Given the Top agents leaderboard card', () => {
     beforeEach(() => { flags.on.add(FLAG); });
 
