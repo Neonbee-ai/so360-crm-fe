@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { KanbanBoard } from '../components/kanban/KanbanBoard';
 import { crmService } from '../services/crmService';
 import { usePersistedState } from '../hooks/useListViewState';
@@ -41,13 +41,14 @@ const PipelinePage = () => {
     const [filters, setFilters] = usePersistedState<Filters>('pipeline.filters', {});
     // A 360 deep-links here with ?lead=<id>. The API already supports
     // filters.lead_id, so scope the board instead of showing every deal — and
-    // show it as a chip the user can clear. Read from location.search (the page
-    // has no data-router dependency) so existing specs keep mounting it.
-    const scopedLeadId = new URLSearchParams(window.location.search).get('lead') || '';
+    // show it as a chip the user can clear. The query string comes from the
+    // router (useSearchParams), never window.location during render.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const scopedLeadId = searchParams.get('lead') || '';
     const clearScopedLead = () => {
-        const next = new URLSearchParams(window.location.search);
+        const next = new URLSearchParams(searchParams);
         next.delete('lead');
-        navigate(`${window.location.pathname}${next.toString() ? `?${next}` : ''}`, { replace: true });
+        setSearchParams(next, { replace: true });
         setFilters((f: Filters) => ({ ...f, lead_id: undefined }));
     };
     useEffect(() => {
@@ -59,8 +60,7 @@ const PipelinePage = () => {
     // A dashboard KPI card deep-links here with ?status=open|won|lost|closed
     // (+ closed_from / closed_to). Same pattern as ?lead=: URL -> filters, shown
     // as a chip the user can clear.
-    const drilldownSearch = window.location.search;
-    const drilldown = parseDrilldownParams(drilldownSearch);
+    const drilldown = parseDrilldownParams(searchParams.toString());
     const drillKey = `${drilldown.status ?? ''}|${drilldown.closed_from ?? ''}|${drilldown.closed_to ?? ''}`;
     useEffect(() => {
         if (!drilldown.status) return;
@@ -73,9 +73,9 @@ const PipelinePage = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [drillKey]);
     const clearDrilldown = () => {
-        const next = new URLSearchParams(window.location.search);
+        const next = new URLSearchParams(searchParams);
         ['status', 'closed_from', 'closed_to'].forEach((k) => next.delete(k));
-        navigate(`${window.location.pathname}${next.toString() ? `?${next}` : ''}`, { replace: true });
+        setSearchParams(next, { replace: true });
         setFilters((f: Filters) => ({ ...f, status: undefined, closed_from: undefined, closed_to: undefined }));
     };
     const dealFilterConfig = useDealFilterConfig(filters, setFilters);

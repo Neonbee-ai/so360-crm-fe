@@ -14,6 +14,7 @@ vi.mock('../services/crmService', () => ({
 
 vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
+  useSearchParams: () => [new URLSearchParams(window.location.search), vi.fn()],
 }));
 
 const mockShellBridge = vi.fn();

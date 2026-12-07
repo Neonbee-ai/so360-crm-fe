@@ -24,8 +24,10 @@ vi.mock('../services/crmService', () => ({
 }));
 
 const mockNavigate = vi.fn();
+const mockSetSearchParams = vi.fn();
 vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
+  useSearchParams: () => [new URLSearchParams(window.location.search), mockSetSearchParams],
 }));
 
 vi.mock('@so360/shell-context', async (importOriginal) => ({ ...(await importOriginal<any>()),
@@ -242,7 +244,35 @@ describe('PipelinePage', () => {
       const chip = await screen.findByTestId('pipeline-drilldown-chip');
       fireEvent.click(chip);
       await waitFor(() => expect(screen.queryByTestId('pipeline-drilldown-chip')).toBeNull());
-      expect(mockNavigate).toHaveBeenCalledWith('/pipeline', { replace: true });
+      expect(mockSetSearchParams).toHaveBeenCalledTimes(1);
+      const [next, opts] = mockSetSearchParams.mock.calls[0];
+      expect(next.toString()).toBe('');
+      expect(opts).toEqual({ replace: true });
+    });
+
+    it('When cleared / Then unrelated query params are kept and only the drill-down keys are dropped', async () => {
+      window.history.pushState({}, '', '/pipeline?status=won&closed_from=2026-01-01T00:00:00.000Z&view=board');
+      render(<PipelinePage />);
+      fireEvent.click(await screen.findByTestId('pipeline-drilldown-chip'));
+      await waitFor(() => expect(mockSetSearchParams).toHaveBeenCalled());
+      expect(mockSetSearchParams.mock.calls[0][0].toString()).toBe('view=board');
+    });
+  });
+
+  describe('Given a ?lead= deep link from a 360 (Pulse ee6837f2)', () => {
+    afterEach(() => { window.history.pushState({}, '', '/'); });
+
+    it('When opened / Then the board is scoped to that lead, and clearing it removes only the lead param via the router', async () => {
+      window.history.pushState({}, '', '/pipeline?lead=L-9&view=board');
+      render(<PipelinePage />);
+      await waitFor(() => {
+        const last = mockGetPipeline.mock.calls[mockGetPipeline.mock.calls.length - 1];
+        expect(last[0]).toMatchObject({ lead_id: 'L-9' });
+      });
+      fireEvent.click(screen.getByTitle('Clear the customer scope'));
+      expect(mockSetSearchParams).toHaveBeenCalledTimes(1);
+      expect(mockSetSearchParams.mock.calls[0][0].toString()).toBe('view=board');
+      expect(mockSetSearchParams.mock.calls[0][1]).toEqual({ replace: true });
     });
   });
 
