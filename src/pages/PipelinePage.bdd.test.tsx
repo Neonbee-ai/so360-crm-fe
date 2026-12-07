@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
@@ -220,6 +220,29 @@ describe('PipelinePage', () => {
         const lastCall = mockGetPipeline.mock.calls[mockGetPipeline.mock.calls.length - 1];
         expect(lastCall[0]).toEqual({ owner_id: 'u1' });
       });
+    });
+  });
+
+  describe('Given a dashboard KPI drill-down URL (Pulse ee6837f2)', () => {
+    afterEach(() => { window.history.pushState({}, '', '/'); });
+
+    it('When opened with status=won and a close window / Then the board is fetched with those filters and a chip shows', async () => {
+      window.history.pushState({}, '', '/pipeline?status=won&closed_from=2026-01-01T00:00:00.000Z&closed_to=2026-12-31T23:59:59.000Z');
+      render(<PipelinePage />);
+      await waitFor(() => {
+        const last = mockGetPipeline.mock.calls[mockGetPipeline.mock.calls.length - 1];
+        expect(last[0]).toMatchObject({ status: 'won', closed_from: '2026-01-01T00:00:00.000Z', closed_to: '2026-12-31T23:59:59.000Z' });
+      });
+      expect(screen.getByTestId('pipeline-drilldown-chip')).toHaveTextContent('Won deals');
+    });
+
+    it('When the chip is cleared / Then the status filter is removed and the URL is cleaned', async () => {
+      window.history.pushState({}, '', '/pipeline?status=open');
+      render(<PipelinePage />);
+      const chip = await screen.findByTestId('pipeline-drilldown-chip');
+      fireEvent.click(chip);
+      await waitFor(() => expect(screen.queryByTestId('pipeline-drilldown-chip')).toBeNull());
+      expect(mockNavigate).toHaveBeenCalledWith('/pipeline', { replace: true });
     });
   });
 

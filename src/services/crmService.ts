@@ -1757,7 +1757,9 @@ function buildDashboardStats(periodStats: any, performanceStats: any, reminderLi
         teamStats,
         monthlyRevenue: periodStats.chartData.values,
         chartLabels: periodStats.chartData.labels,
-        reminders
+        reminders,
+        // The exact window the KPIs were computed over (KPI drill-down links).
+        ...(periodStats.range ? { range: periodStats.range } : {}),
     };
 }
 
