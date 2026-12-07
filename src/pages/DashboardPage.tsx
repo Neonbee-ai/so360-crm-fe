@@ -5,7 +5,8 @@ import {
     BarChart3, ArrowUpRight, ArrowDownRight, Briefcase,
     Calendar, Bell, ShoppingBag, Package, LayoutDashboard
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { kpiDrilldownPath, KpiDrilldown } from '../utils/kpiDrilldown';
 import { CrossLinkChip, DashboardPageTemplate, KpiCard, Card, SegmentedControl, Grid, GridItem, Button, EmptyState, Progress, Skeleton, Badge } from '@so360/design-system';
 import { useBusinessSettings, useShell } from '@so360/shell-context';
 import { useCRMFormatters } from '../utils/formatters';
@@ -48,6 +49,7 @@ export function reminderState(dueDate: string | null | undefined, now: Date = ne
 
 const DashboardPage = () => {
     const formatters = useCRMFormatters();
+    const navigate = useNavigate();
     const [stats, setStats] = useState<any>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [period, setPeriod] = useState<'yearly' | 'quarterly' | 'monthly' | 'weekly'>('yearly');
@@ -152,7 +154,9 @@ const DashboardPage = () => {
         );
     }
 
-    const { financials, counts, teamStats, monthlyRevenue, chartLabels, reminders } = stats;
+    const { financials, counts, teamStats, monthlyRevenue, chartLabels, reminders, range } = stats;
+    // KPI cards open the Pipeline board filtered to the deals behind the number, keeping the selected period.
+    const drill = (kpi: KpiDrilldown) => () => navigate(kpiDrilldownPath(kpi, range));
     const pendingRest = !!stats?.pending;
     const revenueLabels = chartLabels || ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -192,6 +196,7 @@ const DashboardPage = () => {
                     <GridItem span={{ md: 4, lg: 3 }}>
                         <KpiCard
                             label="Deal Revenue"
+                            onClick={drill('revenue')}
                             icon={DollarSign}
                             value={<>{formatCurrency(financials.totalRevenue)}
                                 {financials.accountingRevenue != null ? (
@@ -207,6 +212,7 @@ const DashboardPage = () => {
                     <GridItem span={{ md: 4, lg: 3 }}>
                         <KpiCard
                             label="Pipeline Value"
+                            onClick={drill('pipeline')}
                             icon={TrendingUp}
                             value={<>{formatCurrency(financials.pipelineValue)}
                                 <span className="block mt-1 text-xs font-normal text-fg-muted">{counts.deals} Active Deals · Projected revenue</span></>}
@@ -218,6 +224,7 @@ const DashboardPage = () => {
                     <GridItem span={{ md: 4, lg: 3 }}>
                         <KpiCard
                             label="Win Rate"
+                            onClick={drill('winRate')}
                             icon={BarChart3}
                             value={<>{financials.winRate.toFixed(1)}%
                                 <span className="block mt-1 text-xs font-normal text-fg-muted">AVG Deal Closure</span></>}
@@ -229,6 +236,7 @@ const DashboardPage = () => {
                     <GridItem span={{ md: 4, lg: 3 }}>
                         <KpiCard
                             label="Avg Deal Size"
+                            onClick={drill('avgDealSize')}
                             icon={Briefcase}
                             value={<>{formatCurrency(financials.avgDealSize)}
                                 <span className="block mt-1 text-xs font-normal text-fg-muted">Per closed-won deal</span></>}

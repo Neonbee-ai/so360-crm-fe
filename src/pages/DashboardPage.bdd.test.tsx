@@ -15,6 +15,7 @@ vi.mock('../services/crmService', () => ({
 
 vi.mock('react-router-dom', () => ({
   Link: ({ children, to, ...props }: any) => <a href={to} {...props}>{children}</a>,
+  useNavigate: () => vi.fn(),
 }));
 
 vi.mock('@so360/shell-context', () => ({
