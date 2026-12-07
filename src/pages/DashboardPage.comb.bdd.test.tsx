@@ -152,8 +152,9 @@ describe('Feature: Dashboard Customize button (Comb Button)', () => {
             render(<DashboardPage />);
             await ready();
             fireEvent.click(customizeBtn());
-            screen.getByRole('dialog', { name: 'Customize Dashboard' });
-            fireEvent.click(screen.getAllByRole('button').find(b => /close|done/i.test(b.getAttribute('aria-label') || b.textContent || ''))!);
+            const dialog = screen.getByRole('dialog', { name: 'Customize Dashboard' });
+            // Scope to the dialog: KPI cards with a drilldown are role=button and "Closed ..." would match /close/.
+            fireEvent.click(within(dialog).getAllByRole('button').find(b => /close|done/i.test(b.getAttribute('aria-label') || b.textContent || ''))!);
             expect(screen.queryByRole('dialog', { name: 'Customize Dashboard' })).toBeNull();
             expect(customizeBtn()).toBeInTheDocument();
         });
