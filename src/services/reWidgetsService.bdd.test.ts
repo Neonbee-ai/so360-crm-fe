@@ -182,6 +182,19 @@ describe('Given the agent leaderboard section', () => {
         });
     });
 
+    describe('When crm-be sends win_rate', () => {
+        it('Then it is carried as a number, and omitted when absent', () => {
+            const d = normalizeREWidgets({
+                agent_leaderboard: [
+                    { user_id: 'u1', name: 'A', win_rate: '66.7' },
+                    { user_id: 'u2', name: 'B' },
+                ],
+            }, NOW);
+            expect(d.agent_leaderboard[0].win_rate).toBe(66.7);
+            expect(d.agent_leaderboard[1].win_rate).toBeUndefined();
+        });
+    });
+
     describe('When rows are sparse or malformed', () => {
         it('Then nameless rows with an id read as Unknown agent, bad numbers become 0 and rows with neither are dropped', () => {
             const d = normalizeREWidgets({
