@@ -3,7 +3,7 @@ import { Button, Drawer, TextField, NumberInput, Select, RadioGroup } from '@so3
 import { Loader2 } from 'lucide-react';
 import { crmService } from '../../services/crmService';
 import { describeApiError } from '../../utils/apiErrorMessage';
-import type { InventoryItem } from '../../types/crm';
+import type { LeadProduct } from '../../types/crm';
 
 export type TaskMode = 'per_line' | 'per_unit';
 
@@ -17,8 +17,8 @@ export const TASK_MODE_OPTIONS: ReadonlyArray<{ value: TaskMode; label: string }
 interface Props {
     leadId: string;
     onClose: () => void;
-    /** The created inventory item; the caller adds it to the lead as a selected product. */
-    onCreated: (item: InventoryItem) => void;
+    /** The lead product line the backend created (item already attached to the lead). */
+    onCreated: (line: LeadProduct) => void;
 }
 
 /**
@@ -44,14 +44,14 @@ export default function CreateProductDrawer({ leadId, onClose, onCreated }: Prop
         setSaving(true);
         setError(null);
         try {
-            const item = await crmService.createLeadItem(leadId, {
+            const line = await crmService.createLeadItem(leadId, {
                 name: name.trim(),
                 ...(sku.trim() ? { sku: sku.trim() } : {}),
                 price: price as number,
                 unit,
                 task_mode: taskMode,
             });
-            onCreated(item);
+            onCreated(line);
         } catch (e) {
             setError(describeApiError(e, 'Could not create the product.'));
             setSaving(false);

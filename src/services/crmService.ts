@@ -3093,14 +3093,14 @@ export const crmService = {
 
     /**
      * Pulse b1512967: create a new inventory item from a lead (inline, no trip to
-     * Inventory). Contract with crm-be: POST /leads/:leadId/products/create-item
-     * -> the created item (some builds wrap it as { item }).
+     * Inventory). crm-be POST /leads/:leadId/products/new-item creates the item
+     * AND attaches it to the lead; returns the lead product line plus
+     * `item: { id, sku, task_mode }`. The caller must not add it again.
      */
     createLeadItem: async (leadId: string, data: {
         name: string; sku?: string; price: number; unit: string; task_mode: 'per_line' | 'per_unit';
-    }): Promise<InventoryItem> => {
-        const res: any = await apiClient.post<any>(`/leads/${leadId}/products/create-item`, data);
-        return (res?.item ?? res) as InventoryItem;
+    }): Promise<LeadProduct> => {
+        return apiClient.post<LeadProduct>(`/leads/${leadId}/products/new-item`, data);
     },
 
     updateLeadProduct: async (leadId: string, productId: string, data: {
