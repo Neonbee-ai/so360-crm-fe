@@ -72,12 +72,12 @@ describe('Given the Create new product drawer', () => {
         expect(mockCreate).toHaveBeenCalledWith('lead-1', { item_name: 'Chair', item_sku: 'C-9', unit_price: 0, unit: 'pcs', task_mode: 'per_unit' });
     });
 
-    it('When the API rejects / Then an alert shows, onCreated is not called and the form stays open', async () => {
+    it('When the API rejects / Then an error banner shows, onCreated is not called and the form stays open', async () => {
         mockCreate.mockRejectedValue({ response: { data: { message: 'SKU already exists' } } });
         const { onCreated } = setup();
         typeName('Chair');
         submit();
-        expect(await screen.findByRole('alert')).toBeInTheDocument();
+        expect(await screen.findByTestId('create-product-error')).toHaveTextContent('SKU already exists');
         expect(onCreated).not.toHaveBeenCalled();
     });
 
