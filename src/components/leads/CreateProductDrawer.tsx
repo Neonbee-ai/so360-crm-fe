@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Button, Drawer, TextField, NumberInput, Select, RadioGroup } from '@so360/design-system';
+import { Banner, Button, Drawer, TextField, NumberInput, Select, RadioGroup } from '@so360/design-system';
 import { Loader2 } from 'lucide-react';
 import { crmService } from '../../services/crmService';
 import { describeApiError } from '../../utils/apiErrorMessage';
@@ -45,9 +45,9 @@ export default function CreateProductDrawer({ leadId, onClose, onCreated }: Prop
         setError(null);
         try {
             const line = await crmService.createLeadItem(leadId, {
-                name: name.trim(),
-                ...(sku.trim() ? { sku: sku.trim() } : {}),
-                price: price as number,
+                item_name: name.trim(),
+                ...(sku.trim() ? { item_sku: sku.trim() } : {}),
+                unit_price: price as number,
                 unit,
                 task_mode: taskMode,
             });
@@ -114,9 +114,7 @@ export default function CreateProductDrawer({ leadId, onClose, onCreated }: Prop
                     onChange={(v: string) => setTaskMode(v as TaskMode)}
                     options={TASK_MODE_OPTIONS.map((o) => ({ ...o }))}
                 />
-                {error && (
-                    <p role="alert" className="text-xs text-danger bg-danger/10 border border-danger/30 rounded-nb px-3 py-2">{error}</p>
-                )}
+                {error && <Banner variant="danger" data-testid="create-product-error">{error}</Banner>}
             </div>
         </Drawer>
     );
