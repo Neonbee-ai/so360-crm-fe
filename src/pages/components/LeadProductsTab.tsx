@@ -6,6 +6,7 @@ import { crmService } from '../../services/crmService';
 import { describeApiError } from '../../utils/apiErrorMessage';
 import { LeadProduct, ProductInterestStatus, InventoryItem } from '../../types/crm';
 import { useCRMFormatters } from '../../utils/formatters';
+import CreateProductDrawer from '../../components/leads/CreateProductDrawer';
 import { CustomProductBuildRequestModal } from '../../components/leads/CustomProductBuildRequestModal';
 import { useCrmFeatureFlag, RE_FLAGS } from '../../hooks/useCrmFeatureFlag';
 import { UnitBookingControls } from '../../components/unitBooking/UnitBookingControls';
@@ -242,6 +243,7 @@ export default function LeadProductsTab({ leadId, onStatsChange }: Props) {
     const [loading, setLoading] = useState(true);
     const [showAddModal, setShowAddModal] = useState(false);
     const [showCustomBuildModal, setShowCustomBuildModal] = useState(false);
+    const [showCreateProduct, setShowCreateProduct] = useState(false);
     const [updatingId, setUpdatingId] = useState<string | null>(null);
     const [addError, setAddError] = useState<string | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -283,6 +285,12 @@ export default function LeadProductsTab({ leadId, onStatsChange }: Props) {
             // silently not appearing.
             setAddError(unitBookingErrorMessage(e, 'Could not add the product.'));
         }
+    };
+
+    // Pulse b1512967: a product created inline lands on the lead as a selected line.
+    const handleCreated = async (item: InventoryItem) => {
+        setShowCreateProduct(false);
+        await handleAdd(item, 1);
     };
 
     const handleCustomBuildSubmit = async (data: {
@@ -361,6 +369,9 @@ export default function LeadProductsTab({ leadId, onStatsChange }: Props) {
                 <div className="flex items-center gap-2">
                     <Button variant="secondary" onClick={() => setShowCustomBuildModal(true)}>
                         <Sparkles size={12} /> Custom build request
+                    </Button>
+                    <Button variant="secondary" onClick={() => setShowCreateProduct(true)}>
+                        <Plus size={12} /> Create new product
                     </Button>
                     <Button variant="primary" onClick={() => setShowAddModal(true)}>
                         <Plus size={12} /> Add product
@@ -491,6 +502,14 @@ export default function LeadProductsTab({ leadId, onStatsChange }: Props) {
                     onAdd={handleAdd}
                     existingItemIds={new Set(products.map(p => p.item_id).filter(Boolean) as string[])}
                     unitBooking={unitBooking}
+                />
+            )}
+
+            {showCreateProduct && (
+                <CreateProductDrawer
+                    leadId={leadId}
+                    onClose={() => setShowCreateProduct(false)}
+                    onCreated={handleCreated}
                 />
             )}
 
