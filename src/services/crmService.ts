@@ -3098,7 +3098,7 @@ export const crmService = {
      * `item: { id, sku, task_mode }`. The caller must not add it again.
      */
     createLeadItem: async (leadId: string, data: {
-        name: string; sku?: string; price: number; unit: string; task_mode: 'per_line' | 'per_unit';
+        item_name: string; item_sku?: string; unit_price: number; unit: string; task_mode: 'per_line' | 'per_unit';
     }): Promise<LeadProduct> => {
         return apiClient.post<LeadProduct>(`/leads/${leadId}/products/new-item`, data);
     },

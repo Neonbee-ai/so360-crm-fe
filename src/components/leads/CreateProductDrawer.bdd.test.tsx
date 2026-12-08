@@ -58,7 +58,7 @@ describe('Given the Create new product drawer', () => {
         fireEvent.change(screen.getByLabelText(/^Price/), { target: { value: '100' } });
         submit();
         await waitFor(() => expect(onCreated).toHaveBeenCalledWith(item));
-        expect(mockCreate).toHaveBeenCalledWith('lead-1', { name: 'Wardrobe', price: 100, unit: 'pcs', task_mode: 'per_line' });
+        expect(mockCreate).toHaveBeenCalledWith('lead-1', { item_name: 'Wardrobe', unit_price: 100, unit: 'pcs', task_mode: 'per_line' });
     });
 
     it('When SKU is given and per-unit is picked / Then both are sent', async () => {
@@ -69,7 +69,7 @@ describe('Given the Create new product drawer', () => {
         fireEvent.click(screen.getByLabelText('One task per unit'));
         submit();
         await waitFor(() => expect(mockCreate).toHaveBeenCalled());
-        expect(mockCreate.mock.calls[0][1]).toMatchObject({ name: 'Chair', sku: 'C-9', task_mode: 'per_unit' });
+        expect(mockCreate).toHaveBeenCalledWith('lead-1', { item_name: 'Chair', item_sku: 'C-9', unit_price: 0, unit: 'pcs', task_mode: 'per_unit' });
     });
 
     it('When the API rejects / Then an alert shows, onCreated is not called and the form stays open', async () => {
