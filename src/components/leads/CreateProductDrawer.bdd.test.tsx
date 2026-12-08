@@ -13,7 +13,7 @@ vi.mock('../../services/crmService', () => ({
 
 import CreateProductDrawer from './CreateProductDrawer';
 
-const item = { id: 'i1', name: 'Wardrobe', sku: 'W-1', price: 100 };
+const item = { id: 'lp1', item_id: 'i1', item_name: 'Wardrobe', quantity: 1, unit_price: 100 };
 const setup = () => {
     const onClose = vi.fn();
     const onCreated = vi.fn();
@@ -51,7 +51,7 @@ describe('Given the Create new product drawer', () => {
         expect(mockCreate).not.toHaveBeenCalled();
     });
 
-    it('When a valid per-line product is submitted / Then the endpoint gets it (no SKU key) and onCreated receives the item', async () => {
+    it('When a valid per-line product is submitted / Then the endpoint gets it (no SKU key) and onCreated receives the created line', async () => {
         mockCreate.mockResolvedValue(item);
         const { onCreated } = setup();
         typeName('  Wardrobe ');

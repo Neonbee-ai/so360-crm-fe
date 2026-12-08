@@ -1,6 +1,7 @@
 /**
  * BDD spec: LeadProductsTab "Create new product" (Pulse b1512967).
- * Created product is added to the lead as a selected line.
+ * crm-be already attaches the new item to the lead: the tab only refreshes
+ * (never calls addLeadProduct), and the button is gated by the flag.
  */
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
@@ -11,6 +12,11 @@ const mockGetLeadProducts = vi.fn();
 const mockAddLeadProduct = vi.fn();
 const mockCreateLeadItem = vi.fn();
 const mockApiGet = vi.hoisted(() => vi.fn());
+const flags = vi.hoisted(() => ({ on: true }));
+vi.mock('../../hooks/useCrmFeatureFlag', () => ({
+    RE_FLAGS: { UNIT_BOOKING: 'u', PROPERTY_MATCHING: 'p' },
+    useCrmFeatureFlag: (k: string) => flags.on && k === 'submodule:projects:deal_line_tasks',
+}));
 
 vi.mock('../../services/crmService', () => ({
     crmApiClient: { get: (...a: any[]) => mockApiGet(...a) },
@@ -30,10 +36,11 @@ vi.mock('../../utils/formatters', () => ({
 
 import LeadProductsTab from './LeadProductsTab';
 
-const created = { id: 'item-9', name: 'Wardrobe', sku: 'W-1', price: 100 };
+const created = { id: 'lp-9', item_id: 'item-9', item_name: 'Wardrobe', quantity: 1, unit_price: 100, item: { id: 'item-9', sku: 'W-1', task_mode: 'per_line' } };
 
 beforeEach(() => {
     vi.clearAllMocks();
+    flags.on = true;
     mockApiGet.mockResolvedValue({});
     mockGetLeadProducts.mockResolvedValue([]);
 });
@@ -53,11 +60,11 @@ describe('Given a lead with no products', () => {
         expect(await screen.findByTestId('create-product-drawer')).toBeInTheDocument();
     });
 
-    it('When a product is created / Then it is added to the lead at its price, the drawer closes and the list reloads', async () => {
+    it('When a product is created / Then the drawer closes, the list reloads and the item is NOT added again', async () => {
         mockCreateLeadItem.mockResolvedValue(created);
-        mockAddLeadProduct.mockResolvedValue({});
         await openAndFill();
-        await waitFor(() => expect(mockAddLeadProduct).toHaveBeenCalledWith('lead-1', expect.objectContaining({ item_id: 'item-9', item_name: 'Wardrobe', quantity: 1, unit_price: 100 })));
+        await waitFor(() => expect(mockCreateLeadItem).toHaveBeenCalledWith('lead-1', expect.objectContaining({ name: 'Wardrobe', price: 100 })));
+        expect(mockAddLeadProduct).not.toHaveBeenCalled();
         await waitFor(() => expect(screen.queryByTestId('create-product-drawer')).not.toBeInTheDocument());
         await waitFor(() => expect(mockGetLeadProducts.mock.calls.length).toBeGreaterThanOrEqual(2));
     });
@@ -68,11 +75,13 @@ describe('Given a lead with no products', () => {
         expect(await screen.findByRole('alert')).toBeInTheDocument();
         expect(mockAddLeadProduct).not.toHaveBeenCalled();
     });
+});
 
-    it('When the item is created but adding it to the lead fails / Then the error is shown on the tab', async () => {
-        mockCreateLeadItem.mockResolvedValue(created);
-        mockAddLeadProduct.mockRejectedValue(new Error('nope'));
-        await openAndFill();
-        expect(await screen.findByText('Could not add the product.')).toBeInTheDocument();
+describe('Given the deal_line_tasks flag is off', () => {
+    it('When the tab renders / Then there is no "Create new product" button', async () => {
+        flags.on = false;
+        render(<LeadProductsTab leadId="lead-1" />);
+        await screen.findByRole('button', { name: /add product/i });
+        expect(screen.queryByRole('button', { name: /create new product/i })).not.toBeInTheDocument();
     });
 });

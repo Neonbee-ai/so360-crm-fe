@@ -239,6 +239,7 @@ export default function LeadProductsTab({ leadId, onStatsChange }: Props) {
     const formatters = useCRMFormatters();
     const unitBooking = useCrmFeatureFlag(RE_FLAGS.UNIT_BOOKING);
     const propertyMatching = useCrmFeatureFlag(RE_FLAGS.PROPERTY_MATCHING);
+    const dealLineTasksOn = useCrmFeatureFlag('submodule:projects:deal_line_tasks');
     const [products, setProducts] = useState<LeadProduct[]>([]);
     const [loading, setLoading] = useState(true);
     const [showAddModal, setShowAddModal] = useState(false);
@@ -287,10 +288,12 @@ export default function LeadProductsTab({ leadId, onStatsChange }: Props) {
         }
     };
 
-    // Pulse b1512967: a product created inline lands on the lead as a selected line.
-    const handleCreated = async (item: InventoryItem) => {
+    // Pulse b1512967: the backend already attached the new item to the lead;
+    // only refresh so the line shows (never add it again).
+    const handleCreated = () => {
         setShowCreateProduct(false);
-        await handleAdd(item, 1);
+        setAddError(null);
+        load();
     };
 
     const handleCustomBuildSubmit = async (data: {
@@ -370,9 +373,11 @@ export default function LeadProductsTab({ leadId, onStatsChange }: Props) {
                     <Button variant="secondary" onClick={() => setShowCustomBuildModal(true)}>
                         <Sparkles size={12} /> Custom build request
                     </Button>
-                    <Button variant="secondary" onClick={() => setShowCreateProduct(true)}>
-                        <Plus size={12} /> Create new product
-                    </Button>
+                    {dealLineTasksOn && (
+                        <Button variant="secondary" onClick={() => setShowCreateProduct(true)}>
+                            <Plus size={12} /> Create new product
+                        </Button>
+                    )}
                     <Button variant="primary" onClick={() => setShowAddModal(true)}>
                         <Plus size={12} /> Add product
                     </Button>
