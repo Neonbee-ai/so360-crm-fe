@@ -15,8 +15,10 @@ vi.mock('react-router-dom', () => ({
   Link: ({ children, to, ...props }: any) => <a href={to} {...props}>{children}</a>,
   useNavigate: () => mockNavigate,
 }));
+const BASE_BRIDGE = { effectiveFlagsLoaded: true, isFeatureEnabled: () => false, isFeatureHidden: () => false };
+const bridge = vi.hoisted(() => ({ value: null as any }));
 vi.mock('@so360/shell-context', () => ({
-  useShellBridge: () => ({ effectiveFlagsLoaded: true, isFeatureEnabled: () => false, isFeatureHidden: () => false }),
+  useShellBridge: () => bridge.value ?? { effectiveFlagsLoaded: true, isFeatureEnabled: () => false, isFeatureHidden: () => false },
   useBusinessSettings: () => ({ settings: { base_currency: 'USD', document_language: 'en-US' } }),
   useShell: () => ({ isModuleEnabled: () => false, isFeatureHidden: () => false }),
   useActivity: () => ({ recordActivity: async () => {} }),
@@ -35,7 +37,7 @@ const data = (range?: typeof RANGE) => ({
   ...(range ? { range } : {}),
 });
 
-beforeEach(() => { vi.clearAllMocks(); mockGetDashboardStats.mockResolvedValue(data(RANGE)); });
+beforeEach(() => { vi.clearAllMocks(); bridge.value = null; mockGetDashboardStats.mockResolvedValue(data(RANGE)); });
 
 describe('Given the Executive Overview KPI cards (Pulse ee6837f2)', () => {
   it.each([
@@ -64,13 +66,33 @@ describe('Given the Executive Overview KPI cards (Pulse ee6837f2)', () => {
   it('When Pipeline Value is clicked / Then no date window is carried', async () => {
     render(<DashboardPage />);
     fireEvent.click(await screen.findByRole('button', { name: /Pipeline Value/i }));
-    expect(mockNavigate.mock.calls[0][0]).toBe('../pipeline?status=open');
+    expect(mockNavigate.mock.calls[0][0]).toBe('../pipeline?status=open&kpi=pipeline');
   });
 
   it('When the server sent no range / Then the card still navigates with the outcome only', async () => {
     mockGetDashboardStats.mockResolvedValue(data());
     render(<DashboardPage />);
     fireEvent.click(await screen.findByRole('button', { name: /Avg Deal Size/i }));
-    expect(mockNavigate.mock.calls[0][0]).toBe('../pipeline?status=won');
+    expect(mockNavigate.mock.calls[0][0]).toBe('../pipeline?status=won&kpi=avgDealSize');
+  });
+});
+
+describe('Given KPI drill-down permissions (Pulse ee6837f2, AC7)', () => {
+  it('When permissions are loaded without deals.read / Then the KPI cards are not buttons and do not navigate', async () => {
+    bridge.value = { ...BASE_BRIDGE, permissionsLoaded: true, hasPermission: (p: string) => p !== 'deals.read' };
+    render(<DashboardPage />);
+    await screen.findByText(/Pipeline Value/i);
+    expect(screen.queryByRole('button', { name: /Pipeline Value/i })).toBeNull();
+    fireEvent.click(screen.getByText(/Pipeline Value/i));
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('When permissions are loaded with deals.read / Then the Win Rate card drills into won + lost deals', async () => {
+    bridge.value = { ...BASE_BRIDGE, permissionsLoaded: true, hasPermission: (p: string) => p === 'deals.read' };
+    render(<DashboardPage />);
+    fireEvent.click(await screen.findByRole('button', { name: /Win Rate/i }));
+    const q = new URLSearchParams(mockNavigate.mock.calls[0][0].split('?')[1]);
+    expect(q.get('status')).toBe('closed');
+    expect(q.get('kpi')).toBe('winRate');
   });
 });
