@@ -73,7 +73,7 @@ describe('Given the Create new product drawer', () => {
     });
 
     it('When the API rejects / Then an error banner shows, onCreated is not called and the form stays open', async () => {
-        mockCreate.mockRejectedValue({ response: { data: { message: 'SKU already exists' } } });
+        mockCreate.mockRejectedValue(Object.assign(new Error('SKU already exists'), { status: 409 }));
         const { onCreated } = setup();
         typeName('Chair');
         submit();

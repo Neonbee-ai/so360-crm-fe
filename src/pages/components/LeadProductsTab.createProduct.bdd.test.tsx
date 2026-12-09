@@ -63,7 +63,7 @@ describe('Given a lead with no products', () => {
     it('When a product is created / Then the drawer closes, the list reloads and the item is NOT added again', async () => {
         mockCreateLeadItem.mockResolvedValue(created);
         await openAndFill();
-        await waitFor(() => expect(mockCreateLeadItem).toHaveBeenCalledWith('lead-1', expect.objectContaining({ name: 'Wardrobe', price: 100 })));
+        await waitFor(() => expect(mockCreateLeadItem).toHaveBeenCalledWith('lead-1', expect.objectContaining({ item_name: 'Wardrobe', unit_price: 100 })));
         expect(mockAddLeadProduct).not.toHaveBeenCalled();
         await waitFor(() => expect(screen.queryByTestId('create-product-drawer')).not.toBeInTheDocument());
         await waitFor(() => expect(mockGetLeadProducts.mock.calls.length).toBeGreaterThanOrEqual(2));
