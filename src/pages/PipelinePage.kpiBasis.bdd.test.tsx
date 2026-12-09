@@ -32,6 +32,7 @@ vi.mock('./components/DealFilters', () => ({
 }));
 
 import PipelinePage from './PipelinePage';
+import { listViewStorageKey } from '../hooks/useListViewState';
 
 const board = {
   stages: [
@@ -82,5 +83,39 @@ describe('Given the Pipeline board opened from a dashboard KPI card (Pulse ee683
     render(<PipelinePage />);
     await screen.findByTestId('kanban');
     expect(screen.queryByTestId('pipeline-kpi-basis')).toBeNull();
+  });
+});
+
+describe('Given saved Pipeline filters from a prior visit (Pulse ee6837f2 AC6)', () => {
+  const saved = { owner_id: 'u-9', company_name: 'Acme', created_from: '2026-01-01' };
+  beforeEach(() => { sessionStorage.setItem(listViewStorageKey('pipeline.filters'), JSON.stringify(saved)); });
+  afterEach(() => { sessionStorage.clear(); });
+  const lastFilters = () => mockGetPipeline.mock.calls[mockGetPipeline.mock.calls.length - 1][0];
+
+  it('When opened with ?kpi=winRate / Then only the drill-down filters apply, not the saved ones', async () => {
+    window.history.pushState({}, '', '/pipeline?status=closed&kpi=winRate');
+    render(<PipelinePage />);
+    await screen.findByTestId('pipeline-kpi-basis');
+    await waitFor(() => expect(mockGetPipeline).toHaveBeenCalled());
+    const f = lastFilters();
+    expect(f.status).toBe('closed');
+    expect(f.owner_id).toBeUndefined();
+    expect(f.company_name).toBeUndefined();
+    expect(f.created_from).toBeUndefined();
+  });
+
+  it('When opened with ?kpi=... / Then the saved filters in storage are not overwritten', async () => {
+    window.history.pushState({}, '', '/pipeline?status=closed&kpi=winRate');
+    render(<PipelinePage />);
+    await screen.findByTestId('pipeline-kpi-basis');
+    const stored = JSON.parse(sessionStorage.getItem(listViewStorageKey('pipeline.filters')) as string);
+    expect(stored).toEqual(saved);
+  });
+
+  it('When it is a normal visit (no kpi) / Then the saved filters still apply', async () => {
+    window.history.pushState({}, '', '/pipeline');
+    render(<PipelinePage />);
+    await waitFor(() => expect(mockGetPipeline).toHaveBeenCalled());
+    expect(lastFilters()).toMatchObject(saved);
   });
 });
