@@ -10,6 +10,7 @@ import {
     conversionRate,
     isREWidgetsEmpty,
     UNKNOWN_AGENT,
+    reWidgetsQuery,
 } from './reWidgetsService';
 
 const NOW = new Date('2026-09-28T12:00:00Z');
@@ -216,5 +217,24 @@ describe('Given the agent leaderboard section', () => {
             expect(normalizeREWidgets({}, NOW).agent_leaderboard).toEqual([]);
             expect(normalizeREWidgets({ agent_leaderboard: { a: 1 } }, NOW).agent_leaderboard).toEqual([]);
         });
+    });
+});
+
+describe('Given the dashboard period for Top agents (Pulse 04f835e6)', () => {
+    it('When a range is given / Then from / to (YYYY-MM-DD) are sent', async () => {
+        api.get.mockResolvedValueOnce({});
+        await reWidgetsService.get({ start: '2026-10-01T00:00:00.000Z', end: '2026-12-31T23:59:59.999Z' });
+        expect(api.get).toHaveBeenCalledWith('/dashboard/re-widgets', { from: '2026-10-01', to: '2026-12-31' });
+    });
+    it('When the range is absent or unparseable / Then no query is sent (all time)', async () => {
+        api.get.mockResolvedValue({});
+        await reWidgetsService.get(null);
+        await reWidgetsService.get({ start: 'garbage' });
+        expect(api.get).toHaveBeenNthCalledWith(1, '/dashboard/re-widgets');
+        expect(api.get).toHaveBeenNthCalledWith(2, '/dashboard/re-widgets');
+    });
+    it('When only one end is known / Then only that bound is sent', () => {
+        expect(reWidgetsQuery({ start: '2026-01-05T00:00:00Z' })).toEqual({ from: '2026-01-05' });
+        expect(reWidgetsQuery({ end: '2026-01-05T00:00:00Z' })).toEqual({ to: '2026-01-05' });
     });
 });

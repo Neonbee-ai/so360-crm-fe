@@ -60,6 +60,7 @@ describe('Given the useCrmFeatureFlag hook', () => {
                 RE_REPORTS: 'submodule:crm:re_reports',
                 DASHBOARD_CUSTOMIZE: 'submodule:crm:dashboard_customize',
                 DATA_EXPORT: 'action:crm:data_export',
+                KPI_DRILLDOWN_BASIS: 'submodule:crm:kpi_drilldown_basis',
             });
         });
     });

@@ -3,7 +3,7 @@ import { Building2, BarChart3, Clock, PieChart, Trophy } from 'lucide-react';
 import { Grid, GridItem } from '@so360/design-system';
 import { useCRMFormatters } from '../../utils/formatters';
 import { useCrmFeatureFlag, RE_FLAGS } from '../../hooks/useCrmFeatureFlag';
-import { reWidgetsService, REWidgetsData, isREWidgetsEmpty } from '../../services/reWidgetsService';
+import { reWidgetsService, REWidgetsData, REWidgetsRange, isREWidgetsEmpty } from '../../services/reWidgetsService';
 
 const CARD = 'bg-surface border border-line rounded-2xl p-5 shadow-sm min-w-0';
 const TITLE = 'flex items-center gap-2 text-xs font-semibold text-fg-muted mb-3';
@@ -18,19 +18,29 @@ const Card: React.FC<{ title: string; icon: React.ReactNode; testId: string; cla
     </div>
 );
 
-const REWidgetsInner: React.FC = () => {
+interface REWidgetsProps {
+    /** Dashboard period; the Top agents leaderboard follows it. Absent = all time. */
+    range?: REWidgetsRange | null;
+}
+
+const REWidgetsInner: React.FC<REWidgetsProps> = ({ range }) => {
     const enabled = useCrmFeatureFlag(RE_FLAGS.RE_WIDGETS);
+    const rangeStart = range?.start;
+    const rangeEnd = range?.end;
     const { formatCurrency } = useCRMFormatters();
     const [data, setData] = useState<REWidgetsData | null>(null);
 
     useEffect(() => {
         if (!enabled) { setData(null); return; }
         let cancelled = false;
-        reWidgetsService.get()
+        const request = rangeStart || rangeEnd
+            ? reWidgetsService.get({ start: rangeStart, end: rangeEnd })
+            : reWidgetsService.get();
+        request
             .then((d) => { if (!cancelled) setData(d); })
             .catch(() => { if (!cancelled) setData(null); });
         return () => { cancelled = true; };
-    }, [enabled]);
+    }, [enabled, rangeStart, rangeEnd]);
 
     if (!enabled || !data || isREWidgetsEmpty(data)) return null;
 
@@ -141,9 +151,9 @@ class REWidgetsBoundary extends React.Component<{ children: React.ReactNode }, {
  * Flag off → renders nothing and makes no request. A failed or empty
  * response also renders nothing.
  */
-export const REWidgets: React.FC = () => (
+export const REWidgets: React.FC<REWidgetsProps> = ({ range }) => (
     <REWidgetsBoundary>
-        <REWidgetsInner />
+        <REWidgetsInner range={range} />
     </REWidgetsBoundary>
 );
 

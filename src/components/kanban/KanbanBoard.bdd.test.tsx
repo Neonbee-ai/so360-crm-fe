@@ -517,3 +517,21 @@ describe('KanbanBoard', () => {
     });
   });
 });
+
+describe('Given stage win probability on the board (Pulse ee6837f2, AC3)', () => {
+  const withProb = [
+    { id: 'new', name: 'New', color: '#3B82F6', is_terminal: false, probability: 20 },
+    { id: 'qualified', name: 'Qualified', color: '#A855F7', is_terminal: false, probability: null },
+    { id: 'won', name: 'Won', color: '#22C55E', is_terminal: true, probability: 100 },
+  ];
+  it('When showProbability is on / Then open stages with a configured probability show it', () => {
+    render(<KanbanBoard deals={deals} stages={withProb} onDealClick={mockOnDealClick} onStageChange={mockOnStageChange} showProbability />);
+    expect(screen.getByTestId('stage-probability-new')).toHaveTextContent('20%');
+    expect(screen.queryByTestId('stage-probability-qualified')).toBeNull();
+    expect(screen.queryByTestId('stage-probability-won')).toBeNull();
+  });
+  it('When showProbability is off (flag off) / Then no probability is shown', () => {
+    render(<KanbanBoard deals={deals} stages={withProb} onDealClick={mockOnDealClick} onStageChange={mockOnStageChange} />);
+    expect(screen.queryByTestId('stage-probability-new')).toBeNull();
+  });
+});
