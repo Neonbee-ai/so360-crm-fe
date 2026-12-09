@@ -6,6 +6,7 @@ import { crmService } from '../../services/crmService';
 import { describeApiError } from '../../utils/apiErrorMessage';
 import { LeadProduct, ProductInterestStatus, InventoryItem } from '../../types/crm';
 import { useCRMFormatters } from '../../utils/formatters';
+import CreateProductDrawer from '../../components/leads/CreateProductDrawer';
 import { CustomProductBuildRequestModal } from '../../components/leads/CustomProductBuildRequestModal';
 import { useCrmFeatureFlag, RE_FLAGS } from '../../hooks/useCrmFeatureFlag';
 import { UnitBookingControls } from '../../components/unitBooking/UnitBookingControls';
@@ -238,10 +239,12 @@ export default function LeadProductsTab({ leadId, onStatsChange }: Props) {
     const formatters = useCRMFormatters();
     const unitBooking = useCrmFeatureFlag(RE_FLAGS.UNIT_BOOKING);
     const propertyMatching = useCrmFeatureFlag(RE_FLAGS.PROPERTY_MATCHING);
+    const dealLineTasksOn = useCrmFeatureFlag('submodule:projects:deal_line_tasks');
     const [products, setProducts] = useState<LeadProduct[]>([]);
     const [loading, setLoading] = useState(true);
     const [showAddModal, setShowAddModal] = useState(false);
     const [showCustomBuildModal, setShowCustomBuildModal] = useState(false);
+    const [showCreateProduct, setShowCreateProduct] = useState(false);
     const [updatingId, setUpdatingId] = useState<string | null>(null);
     const [addError, setAddError] = useState<string | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -283,6 +286,14 @@ export default function LeadProductsTab({ leadId, onStatsChange }: Props) {
             // silently not appearing.
             setAddError(unitBookingErrorMessage(e, 'Could not add the product.'));
         }
+    };
+
+    // Pulse b1512967: the backend already attached the new item to the lead;
+    // only refresh so the line shows (never add it again).
+    const handleCreated = () => {
+        setShowCreateProduct(false);
+        setAddError(null);
+        load();
     };
 
     const handleCustomBuildSubmit = async (data: {
@@ -362,6 +373,11 @@ export default function LeadProductsTab({ leadId, onStatsChange }: Props) {
                     <Button variant="secondary" onClick={() => setShowCustomBuildModal(true)}>
                         <Sparkles size={12} /> Custom build request
                     </Button>
+                    {dealLineTasksOn && (
+                        <Button variant="secondary" onClick={() => setShowCreateProduct(true)}>
+                            <Plus size={12} /> Create new product
+                        </Button>
+                    )}
                     <Button variant="primary" onClick={() => setShowAddModal(true)}>
                         <Plus size={12} /> Add product
                     </Button>
@@ -491,6 +507,14 @@ export default function LeadProductsTab({ leadId, onStatsChange }: Props) {
                     onAdd={handleAdd}
                     existingItemIds={new Set(products.map(p => p.item_id).filter(Boolean) as string[])}
                     unitBooking={unitBooking}
+                />
+            )}
+
+            {showCreateProduct && (
+                <CreateProductDrawer
+                    leadId={leadId}
+                    onClose={() => setShowCreateProduct(false)}
+                    onCreated={handleCreated}
                 />
             )}
 

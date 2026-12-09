@@ -1447,10 +1447,10 @@ describe('Given crmService (legacy layer)', () => {
 
   it('Given a chosen product plan / When createProjectFromDeal runs / Then plan_from_products is in the body', async () => {
     mockFetchSuccess({ id: 'p-new' });
-    await crmService.createProjectFromDeal('d1', { plan_from_products: 'phases' });
+    await crmService.createProjectFromDeal('d1', { plan_from_products: 'tasks' });
     const [url, opts] = fetchMock.mock.calls[fetchMock.mock.calls.length - 1];
     expect(String(url)).toContain('/deals/d1/create-project');
-    expect(JSON.parse(opts.body)).toEqual({ plan_from_products: 'phases' });
+    expect(JSON.parse(opts.body)).toEqual({ plan_from_products: 'tasks' });
   });
 
   it('Given no plan choice / When createProjectFromDeal runs / Then the body stays empty (today\'s behaviour)', async () => {

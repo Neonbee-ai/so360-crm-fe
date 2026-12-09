@@ -5,8 +5,7 @@
  *
  * Pulse 202244cb — since projects-be #133 a deal's lines become ONE board task
  * each ('tasks'), which is also what Projects does when CRM sends no choice.
- * 'phases' (one phase per product) is legacy: still accepted by the API, no
- * longer offered here.
+ * The legacy 'phases' option is removed (Pulse b1512967): deal lines are tasks.
  */
 export const DEAL_PRODUCT_PLAN_FLAG = 'submodule:projects:deal_product_plan';
 
@@ -16,7 +15,7 @@ export const DEAL_PRODUCT_PLAN_FLAG = 'submodule:projects:deal_product_plan';
  */
 export const PROJECT_TEMPLATES_FLAG = 'submodule:projects:templates';
 
-export type PlanFromProducts = 'tasks' | 'phases' | 'none';
+export type PlanFromProducts = 'tasks' | 'none';
 
 export const DEFAULT_PLAN_FROM_PRODUCTS: PlanFromProducts = 'tasks';
 
