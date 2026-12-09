@@ -6,9 +6,9 @@ import {
     Calendar, Bell, ShoppingBag, Package, LayoutDashboard
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { kpiDrilldownPath, KpiDrilldown } from '../utils/kpiDrilldown';
+import { kpiDrilldownPath, KpiDrilldown, canOpenKpiDrilldown } from '../utils/kpiDrilldown';
 import { CrossLinkChip, DashboardPageTemplate, KpiCard, Card, SegmentedControl, Grid, GridItem, Button, EmptyState, Progress, Skeleton, Badge } from '@so360/design-system';
-import { useBusinessSettings, useShell } from '@so360/shell-context';
+import { useBusinessSettings, useShell, useShellBridge } from '@so360/shell-context';
 import { useCRMFormatters } from '../utils/formatters';
 import { DASHBOARD_REMINDER_FILTERS, serializeTaskListFilters, taskReminderAt } from '../utils/taskListFilters';
 import { onLeadsChanged } from '../utils/leadEvents';
@@ -68,6 +68,10 @@ const DashboardPage = () => {
     });
     const { settings } = useBusinessSettings();
     const { isModuleEnabled, isFeatureHidden } = useShell();
+    // KPI drill-down opens the Pipeline board (GET /deals/pipeline needs deals.read).
+    // Once the shell has loaded permissions, a user without deals.read gets plain cards.
+    const shellBridge = useShellBridge() as any;
+    const canDrill = canOpenKpiDrilldown(shellBridge);
     const isDailyStoreEnabled = isModuleEnabled('dailystore');
     const showPipeline = !isFeatureHidden?.('submodule:crm:pipeline');
     const showTasks    = !isFeatureHidden?.('submodule:crm:tasks');
@@ -156,7 +160,7 @@ const DashboardPage = () => {
 
     const { financials, counts, teamStats, monthlyRevenue, chartLabels, reminders, range } = stats;
     // KPI cards open the Pipeline board filtered to the deals behind the number, keeping the selected period.
-    const drill = (kpi: KpiDrilldown) => () => navigate(kpiDrilldownPath(kpi, range));
+    const drill = (kpi: KpiDrilldown) => (canDrill ? () => navigate(kpiDrilldownPath(kpi, range)) : undefined);
     const pendingRest = !!stats?.pending;
     const revenueLabels = chartLabels || ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -350,7 +354,7 @@ const DashboardPage = () => {
         re_widgets: (
             <>
             {/* Real-estate widgets — renders nothing unless submodule:crm:re_widgets is on */}
-            <Suspense fallback={null}><REWidgets /></Suspense>
+            <Suspense fallback={null}><REWidgets range={range} /></Suspense>
             </>
         ),
         reminders: (
