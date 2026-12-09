@@ -1,4 +1,4 @@
-import { Deal, Activity, Task, Note, CustomFieldDefinition, User, Attachment, ActivityType, Lead, DealFilters, CRMSettings, InventoryItem, SalesRep, LeadProduct, DealProduct, LeadScoringRule, ScoreCategory, Stakeholder, StakeholderActivitySummary, Meeting, MeetingProviderAvailability, DealNamingConfig, DEFAULT_DEAL_NAMING_CONFIG, UpNextTask } from '../types/crm';
+import { QuoteLine, Deal, Activity, Task, Note, CustomFieldDefinition, User, Attachment, ActivityType, Lead, DealFilters, CRMSettings, InventoryItem, SalesRep, LeadProduct, DealProduct, LeadScoringRule, ScoreCategory, Stakeholder, StakeholderActivitySummary, Meeting, MeetingProviderAvailability, DealNamingConfig, DEFAULT_DEAL_NAMING_CONFIG, UpNextTask } from '../types/crm';
 import { DASHBOARD_REMINDER_FILTERS, DASHBOARD_REMINDER_LIMIT, DEFAULT_TASK_FILTERS, toTaskListApiParams } from '../utils/taskListFilters';
 import { createRequestCache } from './requestCache';
 import { notifyQuotaExceeded } from './quotaExceeded';
@@ -2833,7 +2833,7 @@ export const crmService = {
         incoterm?: string;
         customer_reference?: string;
         valid_until?: string;
-        lines?: { item_id?: string; description: string; quantity: number; unit_price: number; discount_percent?: number; tax_rate?: number }[];
+        lines?: (Partial<QuoteLine> & { item_id?: string; description: string; quantity: number; unit_price: number; discount_percent?: number; tax_rate?: number })[];
     }): Promise<any> {
         return apiClient.patch<any>(`/quotes/${quoteId}`, data);
     },

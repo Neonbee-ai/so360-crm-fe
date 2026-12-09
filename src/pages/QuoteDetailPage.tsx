@@ -13,6 +13,7 @@ import { useFormatters } from '@so360/formatters';
 import { ProductPickerModal } from '../components/ProductPickerModal';
 import { quoteToDocumentData } from '../utils/quoteToDocumentData';
 import { useCrmFeatureFlag } from '../hooks/useCrmFeatureFlag';
+import { FREIGHT_SHIPPING_METHOD_LABELS } from '../utils/contractModel';
 import { S2S_FLAGS, priceLists } from '../services/coreS2sService';
 import { PriceListSelect } from '../components/PriceListSelect';
 import { QuotePreviewModal } from '../components/QuotePreviewModal';
@@ -43,6 +44,33 @@ function quoteLineColumnHasData(key: string, lines: Array<{ item_id?: string | n
     if (key === 'tax_rate') return lines.some((l) => Number(l.tax_rate) > 0);
     return true;
 }
+
+const FREIGHT_NUMBER_KEYS = ['pieces', 'weight_kg', 'volume_cbm', 'chargeable_weight_kg'] as const;
+
+/** Freight lane and measure fields round-tripped on save so editing a quote never drops a rated freight line's data. */
+function freightLineFields(l: QuoteLine): Partial<QuoteLine> {
+    if (l.line_kind !== 'freight') return {};
+    return {
+        line_kind: 'freight',
+        charge_type_code: l.charge_type_code,
+        origin_label: l.origin_label,
+        destination_label: l.destination_label,
+        origin_zone_id: l.origin_zone_id,
+        destination_zone_id: l.destination_zone_id,
+        shipping_method: l.shipping_method,
+        pieces: l.pieces,
+        weight_kg: l.weight_kg,
+        volume_cbm: l.volume_cbm,
+        chargeable_weight_kg: l.chargeable_weight_kg,
+        rate_card_id: l.rate_card_id,
+        rating_snapshot: l.rating_snapshot,
+        rated_at: l.rated_at,
+        rate_overridden: l.rate_overridden,
+    };
+}
+
+const freightCell = (value: number | string | null | undefined) =>
+    value == null || value === '' ? <span className="text-fg-muted">—</span> : <span className="tabular-nums">{value}</span>;
 
 const QuoteDetailPage = () => {
     const [confirm, confirmDialog] = useConfirm();
@@ -79,6 +107,7 @@ const QuoteDetailPage = () => {
     const [error, setError] = useState<string | null>(null);
     const [isEditing, setIsEditing] = useState(false);
     const priceListsOn = useCrmFeatureFlag(S2S_FLAGS.PRICE_LISTS);
+    const freightQuotesOn = useCrmFeatureFlag('submodule:crm:freight_quotes');
     const [priceListId, setPriceListId] = useState('');
     const [showPreview, setShowPreview] = useState(false);
 
@@ -218,6 +247,7 @@ const QuoteDetailPage = () => {
             setValidUntil(data.valid_until ? data.valid_until.split('T')[0] : '');
             setLines((data.lines || []).map((l: any) => ({
                 ...l,
+                ...Object.fromEntries(FREIGHT_NUMBER_KEYS.map((k) => [k, l[k] == null ? null : Number(l[k])])),
                 quantity: Number(l.quantity) || 0,
                 unit_price: Number(l.unit_price) || 0,
                 discount_percent: Number(l.discount_percent) || 0,
@@ -250,6 +280,7 @@ const QuoteDetailPage = () => {
                     unit_price: l.unit_price,
                     discount_percent: l.discount_percent,
                     tax_rate: l.tax_rate,
+                    ...(freightQuotesOn ? freightLineFields(l) : {}),
                 })),
             });
             setQuote(updatedQuote);
@@ -801,6 +832,33 @@ const QuoteDetailPage = () => {
                                         </div>
                                     ),
                                 },
+                                ...(freightQuotesOn && lines.some((l) => l.line_kind === 'freight') ? [
+                                    {
+                                        key: 'freight_lane',
+                                        header: 'Lane',
+                                        render: ({ line }: QuoteLineRow) => line.line_kind === 'freight' && (line.origin_label || line.destination_label)
+                                            ? <span data-testid="quote-line-lane">{line.origin_label || '—'} → {line.destination_label || '—'}</span>
+                                            : <span className="text-fg-muted">—</span>,
+                                    },
+                                    {
+                                        key: 'freight_mode',
+                                        header: 'Mode',
+                                        render: ({ line }: QuoteLineRow) => line.shipping_method
+                                            ? <span>{FREIGHT_SHIPPING_METHOD_LABELS[line.shipping_method] ?? line.shipping_method}</span>
+                                            : <span className="text-fg-muted">—</span>,
+                                    },
+                                    { key: 'freight_pieces', header: 'Pieces', align: 'right', render: ({ line }: QuoteLineRow) => freightCell(line.pieces) },
+                                    { key: 'freight_weight', header: 'Weight (kg)', align: 'right', render: ({ line }: QuoteLineRow) => freightCell(line.weight_kg) },
+                                    { key: 'freight_volume', header: 'Volume (cbm)', align: 'right', render: ({ line }: QuoteLineRow) => freightCell(line.volume_cbm) },
+                                    { key: 'freight_chargeable', header: 'Chargeable (kg)', align: 'right', render: ({ line }: QuoteLineRow) => freightCell(line.chargeable_weight_kg) },
+                                    {
+                                        key: 'freight_charge_type',
+                                        header: 'Charge type',
+                                        render: ({ line }: QuoteLineRow) => line.charge_type_code
+                                            ? <Badge size="sm" tone="neutral">{line.charge_type_code}</Badge>
+                                            : <span className="text-fg-muted">—</span>,
+                                    },
+                                ] : []),
                                 {
                                     key: 'stock',
                                     header: 'Stock',
