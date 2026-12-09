@@ -322,3 +322,27 @@ describe('Given the Top agents leaderboard card', () => {
         });
     });
 });
+
+describe('Given the dashboard period (Pulse 04f835e6)', () => {
+    it('When a range is passed / Then the widgets are fetched for that period', async () => {
+        flags.on.add(FLAG);
+        const range = { start: '2026-10-01T00:00:00.000Z', end: '2026-12-31T23:59:59.999Z' };
+        render(<REWidgets range={range} />);
+        await screen.findByTestId('re-widgets');
+        expect(mockGet).toHaveBeenCalledWith(range);
+    });
+    it('When the period changes / Then the widgets are fetched again for the new period', async () => {
+        flags.on.add(FLAG);
+        const { rerender } = render(<REWidgets range={{ start: '2026-01-01T00:00:00Z', end: '2026-12-31T00:00:00Z' }} />);
+        await screen.findByTestId('re-widgets');
+        rerender(<REWidgets range={{ start: '2026-12-01T00:00:00Z', end: '2026-12-31T00:00:00Z' }} />);
+        await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2));
+        expect(mockGet).toHaveBeenLastCalledWith({ start: '2026-12-01T00:00:00Z', end: '2026-12-31T00:00:00Z' });
+    });
+    it('When no range is passed / Then the widgets are fetched without a period (all time)', async () => {
+        flags.on.add(FLAG);
+        render(<REWidgets />);
+        await screen.findByTestId('re-widgets');
+        expect(mockGet).toHaveBeenCalledWith();
+    });
+});
