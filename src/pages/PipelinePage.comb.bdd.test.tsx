@@ -181,7 +181,7 @@ describe('Feature: Pipeline stage colour token fallback', () => {
       withStages([{ id: 'w', name: 'Won', is_terminal: true, deals: [] }]);
       render(<PipelinePage />);
       await waitFor(() => expect(kanbanProps.stages?.length).toBe(1));
-      expect(kanbanProps.stages[0]).toEqual({ id: 'w', name: 'Won', color: MUTED, is_terminal: true });
+      expect(kanbanProps.stages[0]).toEqual({ id: 'w', name: 'Won', color: MUTED, is_terminal: true, probability: null });
     });
     it('Given is_terminal is missing When loaded Then it defaults to false', async () => {
       withStages([{ id: 'w', name: 'W', deals: [] }]);

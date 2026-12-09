@@ -19,6 +19,8 @@ export const RE_FLAGS = {
     RE_REPORTS: 'submodule:crm:re_reports',
     DASHBOARD_CUSTOMIZE: 'submodule:crm:dashboard_customize',
     DATA_EXPORT: 'action:crm:data_export',
+    /** Dashboard KPI drill-down: calculation-basis banner + stage probability on the board (Pulse ee6837f2). */
+    KPI_DRILLDOWN_BASIS: 'submodule:crm:kpi_drilldown_basis',
 } as const;
 
 /**

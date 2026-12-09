@@ -133,7 +133,33 @@ export const isREWidgetsEmpty = (d: REWidgetsData): boolean =>
     && !d.holds_expiring.length && !d.source_performance.length
     && !d.agent_leaderboard.length;
 
+/** Dashboard period ({ start, end } ISO timestamps from GET /analytics/dashboard `range`). */
+export interface REWidgetsRange {
+    start?: string;
+    end?: string;
+}
+
+/** YYYY-MM-DD of an ISO timestamp, else undefined. */
+const day = (v?: string): string | undefined => (v && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : undefined);
+
+/**
+ * Query for the dashboard period: the Top agents leaderboard counts leads,
+ * won and lost deals inside it, like the KPI cards (Pulse 04f835e6).
+ */
+export function reWidgetsQuery(range?: REWidgetsRange | null): Record<string, string> | undefined {
+    const from = day(range?.start);
+    const to = day(range?.end);
+    if (!from && !to) return undefined;
+    return { ...(from ? { from } : {}), ...(to ? { to } : {}) };
+}
+
 export const reWidgetsService = {
-    get: async (): Promise<REWidgetsData> =>
-        normalizeREWidgets(await crmApiClient.get<any>('/dashboard/re-widgets')),
+    get: async (range?: REWidgetsRange | null): Promise<REWidgetsData> => {
+        const query = reWidgetsQuery(range);
+        return normalizeREWidgets(
+            query
+                ? await crmApiClient.get<any>('/dashboard/re-widgets', query)
+                : await crmApiClient.get<any>('/dashboard/re-widgets'),
+        );
+    },
 };
