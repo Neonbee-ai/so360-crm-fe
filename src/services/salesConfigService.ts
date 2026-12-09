@@ -53,7 +53,7 @@ export interface WinDealBody {
     final_value?: number;
     create_project?: boolean;
     /** With create_project: what the deal lines become ('tasks' = one board task each). */
-    plan_from_products?: 'tasks' | 'phases' | 'none';
+    plan_from_products?: 'tasks' | 'none';
     /** With create_project: project template to start from (Pulse 202244cb). */
     template_id?: string;
 }

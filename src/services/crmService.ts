@@ -2650,7 +2650,7 @@ export const crmService = {
         await apiClient.patch(`/deals/${dealId}/unlink-project`, {});
     },
 
-    async createProjectFromDeal(dealId: string, opts?: { plan_from_products?: 'tasks' | 'phases' | 'none'; template_id?: string }): Promise<{ id: string }> {
+    async createProjectFromDeal(dealId: string, opts?: { plan_from_products?: 'tasks' | 'none'; template_id?: string }): Promise<{ id: string }> {
         console.log('Orchestrating project creation from deal:', dealId);
         // Pulse b1512967 / 202244cb: forwarded only when the caller chose them.
         const body = {
@@ -3089,6 +3089,18 @@ export const crmService = {
         hold_hours?: number;
     }): Promise<LeadProduct> => {
         return apiClient.post<LeadProduct>(`/leads/${leadId}/products`, data);
+    },
+
+    /**
+     * Pulse b1512967: create a new inventory item from a lead (inline, no trip to
+     * Inventory). crm-be POST /leads/:leadId/products/new-item creates the item
+     * AND attaches it to the lead; returns the lead product line plus
+     * `item: { id, sku, task_mode }`. The caller must not add it again.
+     */
+    createLeadItem: async (leadId: string, data: {
+        item_name: string; item_sku?: string; unit_price: number; unit: string; task_mode: 'per_line' | 'per_unit';
+    }): Promise<LeadProduct> => {
+        return apiClient.post<LeadProduct>(`/leads/${leadId}/products/new-item`, data);
     },
 
     updateLeadProduct: async (leadId: string, productId: string, data: {
