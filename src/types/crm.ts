@@ -118,6 +118,8 @@ export interface FlowState {
     is_terminal: boolean;
     /** Optional stage type from settings; the name is the fallback. */
     type?: 'OPEN' | 'WON' | 'LOST';
+    /** Configured win probability of the Settings stage, 0-100; null / absent = not set. */
+    probability?: number | null;
     deals?: Deal[];
 }
 

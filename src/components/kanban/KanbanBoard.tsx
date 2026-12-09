@@ -9,6 +9,8 @@ interface KanbanStage {
     name: string;
     color?: string;
     is_terminal?: boolean;
+    /** Configured win probability, 0-100; null / absent = not set. */
+    probability?: number | null;
 }
 
 interface KanbanBoardProps {
@@ -16,6 +18,8 @@ interface KanbanBoardProps {
     stages: KanbanStage[];
     onDealClick: (deal: Deal) => void;
     onStageChange: (deal: Deal, targetState: string) => void;
+    /** Show each open stage's configured win probability in its header. */
+    showProbability?: boolean;
 }
 
 /** Distance in px from the scroll container's edge that triggers auto-scroll while dragging. */
@@ -23,7 +27,7 @@ export const AUTO_SCROLL_EDGE_PX = 80;
 /** Max px scrolled per animation frame, reached right at the edge. */
 export const AUTO_SCROLL_MAX_SPEED = 18;
 
-export const KanbanBoard = ({ deals, stages, onDealClick, onStageChange }: KanbanBoardProps) => {
+export const KanbanBoard = ({ deals, stages, onDealClick, onStageChange, showProbability = false }: KanbanBoardProps) => {
     const formatters = useCRMFormatters();
     const [draggedDealId, setDraggedDealId] = React.useState<string | null>(null);
     const [dragOverStage, setDragOverStage] = React.useState<string | null>(null);
@@ -164,6 +168,11 @@ export const KanbanBoard = ({ deals, stages, onDealClick, onStageChange }: Kanba
                                 <Badge size="sm" tone="neutral" shape="pill">
                                     {stageDeals.length}
                                 </Badge>
+                                {showProbability && !stage.is_terminal && stage.probability != null && (
+                                    <Badge size="sm" tone="info" shape="pill" data-testid={`stage-probability-${stage.id}`} aria-label={`Win probability ${stage.probability}%`}>
+                                        {stage.probability}%
+                                    </Badge>
+                                )}
                                 {stage.is_terminal && (
                                     <Lock size={11} className="text-fg-muted" />
                                 )}

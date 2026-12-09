@@ -6,7 +6,7 @@ import { usePersistedState } from '../hooks/useListViewState';
 import { Deal, FlowState } from '../types/crm';
 import { Plus } from 'lucide-react';
 import { dealCloseService, LoseDealBody, WinDealBody } from '../services/salesConfigService';
-import { toast, ListPageTemplate, Button, SearchInput, Skeleton } from '@so360/design-system';
+import { toast, ListPageTemplate, Button, SearchInput, Skeleton, Banner } from '@so360/design-system';
 // Off the initial federated entry: mounts only after "New deal" is pressed.
 const CreateDealModal = lazy(() => import('../pages/components/CreateDealModal'));
 const StageTransitionModal = lazy(() => import('../components/kanban/StageTransitionModal').then((m) => ({ default: m.StageTransitionModal })));
@@ -17,8 +17,9 @@ import { useDealFilterConfig } from '../pages/components/DealFilters';
 import { DealFilters as Filters } from '../types/crm';
 import { useNotify, useActivity, useShellBridge } from '@so360/shell-context';
 import { useFillViewportHeight } from '../hooks/useFillViewportHeight';
-import { RE_FLAGS } from '../hooks/useCrmFeatureFlag';
-import { parseDrilldownParams, DRILLDOWN_LABEL } from '../utils/kpiDrilldown';
+import { RE_FLAGS, useCrmFeatureFlag } from '../hooks/useCrmFeatureFlag';
+import { parseDrilldownParams, parseDrilldownKpi, computeKpiBasis, describeKpiBasis, DRILLDOWN_LABEL } from '../utils/kpiDrilldown';
+import { useCRMFormatters } from '../utils/formatters';
 import { useCanExport } from '../hooks/useCanExport';
 import { exportService } from '../services/exportService';
 import { planStageMove, isAlreadyClosedError } from '../utils/dealStageSync';
@@ -72,9 +73,13 @@ const PipelinePage = () => {
         // Only when the incoming drill-down changes — never on every render.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [drillKey]);
+    // The KPI card that opened the board, while its outcome filter is still applied.
+    const drillKpi = parseDrilldownKpi(searchParams.toString());
+    const showBasis = useCrmFeatureFlag(RE_FLAGS.KPI_DRILLDOWN_BASIS);
+    const { formatCurrency } = useCRMFormatters();
     const clearDrilldown = () => {
         const next = new URLSearchParams(searchParams);
-        ['status', 'closed_from', 'closed_to'].forEach((k) => next.delete(k));
+        ['status', 'closed_from', 'closed_to', 'kpi'].forEach((k) => next.delete(k));
         setSearchParams(next, { replace: true });
         setFilters((f: Filters) => ({ ...f, status: undefined, closed_from: undefined, closed_to: undefined }));
     };
@@ -155,6 +160,7 @@ const PipelinePage = () => {
                 is_terminal: s.is_terminal ?? false,
                 // Stage type drives Won/Lost routing (stageKind); name is only the fallback.
                 type: ((s as any).stage_type ?? (s as any).type) || undefined,
+                probability: (s as any).probability ?? null,
             })));
 
             setDeals(fetchedStages.flatMap(s => s.deals || []));
@@ -297,6 +303,14 @@ const PipelinePage = () => {
                 </div>
             ) : undefined}
         >
+            {showBasis && drillKpi && filters.status && !isInitialLoading && (() => {
+                const { title, text } = describeKpiBasis(computeKpiBasis(drillKpi, deals as any, stages), formatCurrency);
+                return (
+                    <Banner name="kpi-basis" variant="info" title={`How ${title} is calculated`} data-testid="pipeline-kpi-basis">
+                        {text}
+                    </Banner>
+                );
+            })()}
             <div
                 ref={boardWrapperRef}
                 style={{ height: boardHeight }}
@@ -313,6 +327,7 @@ const PipelinePage = () => {
                     stages={stages}
                     onDealClick={(deal) => navigate(`../deal/${deal.id}`)}
                     onStageChange={handleStageChange}
+                    showProbability={showBasis}
                 />
                 )}
             </div>

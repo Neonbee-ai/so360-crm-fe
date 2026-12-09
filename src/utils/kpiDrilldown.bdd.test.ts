@@ -16,7 +16,7 @@ describe('Given KPI drill-down links (Pulse ee6837f2)', () => {
     describe('When Pipeline Value is opened', () => {
         it('Then it lists open deals and carries no date window (live snapshot)', () => {
             const path = kpiDrilldownPath('pipeline', range);
-            expect(path).toBe('../pipeline?status=open');
+            expect(path).toBe('../pipeline?status=open&kpi=pipeline');
         });
     });
 
@@ -30,7 +30,7 @@ describe('Given KPI drill-down links (Pulse ee6837f2)', () => {
 
     describe('When the dashboard has no range yet', () => {
         it('Then the link has the outcome only', () => {
-            expect(kpiDrilldownPath('revenue', null)).toBe('../pipeline?status=won');
+            expect(kpiDrilldownPath('revenue', null)).toBe('../pipeline?status=won&kpi=revenue');
         });
     });
 });
