@@ -39,12 +39,20 @@ const PipelinePage = () => {
     const [isInitialLoading, setIsInitialLoading] = useState(true);
     const [isFiltering, setIsFiltering] = useState(false);
     // Filters survive a trip to a deal's detail page and back.
-    const [filters, setFilters] = usePersistedState<Filters>('pipeline.filters', {});
+    const [savedFilters, setSavedFilters] = usePersistedState<Filters>('pipeline.filters', {});
+    const [searchParams, setSearchParams] = useSearchParams();
+    // A dashboard KPI drill-down (?kpi=) starts from a clean filter set (only the
+    // drill-down filters), held in memory so the user's saved filters are never
+    // overwritten and apply again on a normal visit (HubSpot / Salesforce report
+    // drill-down behaviour).
+    const drillKpi = parseDrilldownKpi(searchParams.toString());
+    const [drillFilters, setDrillFilters] = useState<Filters>({});
+    const filters = drillKpi ? drillFilters : savedFilters;
+    const setFilters = drillKpi ? setDrillFilters : setSavedFilters;
     // A 360 deep-links here with ?lead=<id>. The API already supports
     // filters.lead_id, so scope the board instead of showing every deal — and
     // show it as a chip the user can clear. The query string comes from the
     // router (useSearchParams), never window.location during render.
-    const [searchParams, setSearchParams] = useSearchParams();
     const scopedLeadId = searchParams.get('lead') || '';
     const clearScopedLead = () => {
         const next = new URLSearchParams(searchParams);
@@ -68,13 +76,11 @@ const PipelinePage = () => {
         setFilters((f: Filters) => (
             f.status === drilldown.status && f.closed_from === drilldown.closed_from && f.closed_to === drilldown.closed_to
                 ? f
-                : { ...f, status: drilldown.status, closed_from: drilldown.closed_from, closed_to: drilldown.closed_to }
+                : { ...(drillKpi ? {} : f), status: drilldown.status, closed_from: drilldown.closed_from, closed_to: drilldown.closed_to, ...(drillKpi && scopedLeadId ? { lead_id: scopedLeadId } : {}) }
         ));
         // Only when the incoming drill-down changes — never on every render.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [drillKey]);
-    // The KPI card that opened the board, while its outcome filter is still applied.
-    const drillKpi = parseDrilldownKpi(searchParams.toString());
     const showBasis = useCrmFeatureFlag(RE_FLAGS.KPI_DRILLDOWN_BASIS);
     const { formatCurrency } = useCRMFormatters();
     const clearDrilldown = () => {
