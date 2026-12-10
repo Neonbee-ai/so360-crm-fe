@@ -403,6 +403,10 @@ export interface CrmContract {
     payment_terms?: string | null;
     rate_card_id?: string | null;
     sign_request_id?: string | null;
+    sign_synced_at?: string | null;
+    sign_status_note?: string | null;
+    signed_offline?: boolean;
+    offline_reason?: string | null;
     signed_at?: string | null;
     activated_at?: string | null;
     terminated_at?: string | null;

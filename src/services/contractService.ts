@@ -1,4 +1,4 @@
-import { crmApiClient, customersApi } from './crmService';
+import { crmApiClient, customersApi, documentsApi } from './crmService';
 import type { CrmContract, CrmContractInput, ContractStatus } from '../types/crm';
 
 export interface ContractListFilters {
@@ -13,6 +13,21 @@ export interface ContractEvent {
     to_status: ContractStatus;
     reason?: string | null;
     created_at: string;
+}
+
+export interface SignTemplateOption { id: string; name: string }
+
+export interface SendForSignatureInput {
+    template_id: string;
+    signers: Array<{ name: string; email: string }>;
+    email_subject?: string;
+    email_message?: string;
+}
+
+export interface ActivateContractInput {
+    signed_offline?: boolean;
+    evidence_document_id?: string;
+    reason?: string;
 }
 
 export interface CrmContractDetail extends CrmContract {
@@ -47,6 +62,17 @@ export const contractService = {
         unwrapOne<CrmContract>(await crmApiClient.patch<unknown>(`/contracts/${id}`, input)),
     terminate: async (id: string, body: { reason: string; effective_date: string }): Promise<CrmContract> =>
         unwrapOne<CrmContract>(await crmApiClient.post<unknown>(`/contracts/${id}/terminate`, body)),
+    listSignTemplates: async (): Promise<SignTemplateOption[]> =>
+        unwrapList<SignTemplateOption>(await crmApiClient.get<unknown>('/contracts/sign-templates')),
+    sendForSignature: async (id: string, body: SendForSignatureInput): Promise<CrmContractDetail> =>
+        unwrapOne<CrmContractDetail>(await crmApiClient.post<unknown>(`/contracts/${id}/send-for-signature`, body)),
+    syncSignature: async (id: string): Promise<CrmContractDetail> =>
+        unwrapOne<CrmContractDetail>(await crmApiClient.post<unknown>(`/contracts/${id}/sync-signature`, {})),
+    activate: async (id: string, body: ActivateContractInput = {}): Promise<CrmContractDetail> =>
+        unwrapOne<CrmContractDetail>(await crmApiClient.post<unknown>(`/contracts/${id}/activate`, body)),
+    /** Uploads the paper-signed contract to the contract's deal and returns the document id used as evidence. */
+    uploadEvidence: async (dealId: string, file: File): Promise<string> =>
+        (await documentsApi.upload(file, { deal_id: dealId })).id,
 };
 
 export interface CustomerOption { value: string; label: string; description?: string }

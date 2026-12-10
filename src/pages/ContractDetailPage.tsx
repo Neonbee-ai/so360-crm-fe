@@ -13,6 +13,7 @@ import {
 } from '../utils/contractModel';
 import { PersonName } from './targets/targetUi';
 import NeuraAiSummaryCard from './components/NeuraAiSummaryCard';
+import { MarkSignedOfflineModal, SendForSignatureModal } from '../components/contracts/ContractSignatureModals';
 
 const LIST = '/crm/contracts';
 const TRAIL = [{ label: 'Contracts', to: LIST }];
@@ -22,8 +23,9 @@ const ContractDetailPage: React.FC = () => {
     const navigate = useNavigate();
     const shell = useShellBridge();
     const canUpdate = shell.hasPermission('contracts.update');
-    const terminateFlag = useCrmFeatureFlag('action:crm:contracts:activate');
-    const canTerminate = canUpdate && terminateFlag;
+    const activateFlag = useCrmFeatureFlag('action:crm:contracts:activate');
+    const canActivate = canUpdate && activateFlag;
+    const canTerminate = canActivate;
     const canUseNeuraAi = useCrmFeatureFlag('submodule:crm:neura_ai_copilot');
     const { settings } = useBusinessSettings();
     const formatters = useFormatters({
@@ -42,6 +44,9 @@ const ContractDetailPage: React.FC = () => {
     const [effectiveDate, setEffectiveDate] = useState('');
     const [submitted, setSubmitted] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [sending, setSending] = useState(false);
+    const [markingOffline, setMarkingOffline] = useState(false);
+    const [busy, setBusy] = useState(false);
 
     const load = useCallback(async () => {
         if (!id) return;
@@ -83,6 +88,34 @@ const ContractDetailPage: React.FC = () => {
         }
     };
 
+    const onRefreshSignature = async () => {
+        if (!contract) return;
+        setBusy(true);
+        try {
+            const updated = await contractService.syncSignature(contract.id);
+            toast.success(updated.status === 'signed' ? 'Contract signed' : updated.status === 'draft' ? 'Signature was not completed; contract is back to draft' : 'Still waiting for the signature');
+            await load();
+        } catch (e) {
+            toast.error(describeApiError(e, 'Could not refresh the signature status'));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const onActivate = async () => {
+        if (!contract) return;
+        setBusy(true);
+        try {
+            await contractService.activate(contract.id);
+            toast.success('Contract activated');
+            await load();
+        } catch (e) {
+            toast.error(describeApiError(e, 'Could not activate this contract'));
+        } finally {
+            setBusy(false);
+        }
+    };
+
     if (loading) {
         return <DetailPageTemplate title="Contract" trail={TRAIL} loading />;
     }
@@ -102,6 +135,21 @@ const ContractDetailPage: React.FC = () => {
     const formatNumber = (n: number) => new Intl.NumberFormat(settings?.document_language || 'en-US').format(n);
     const events = contract.events ?? [];
 
+    const primaryAction = canUpdate && contract.status === 'draft'
+        ? <Button onClick={() => setSending(true)}>Send for signature</Button>
+        : canUpdate && contract.status === 'pending_signature'
+            ? <Button onClick={() => void onRefreshSignature()} disabled={busy}>{busy ? 'Refreshing…' : 'Refresh signature status'}</Button>
+            : canActivate && contract.status === 'signed'
+                ? <Button onClick={() => void onActivate()} disabled={busy}>{busy ? 'Activating…' : 'Activate contract'}</Button>
+                : undefined;
+    const overflowActions = [
+        ...(canUpdate && contract.status === 'draft' ? [{ label: 'Edit contract', onSelect: () => navigate(`${LIST}/${contract.id}/edit`) }] : []),
+        ...(canActivate && (contract.status === 'draft' || contract.status === 'pending_signature')
+            ? [{ label: 'Mark signed offline', onSelect: () => setMarkingOffline(true) }] : []),
+        ...(canTerminate && contract.status === 'active'
+            ? [{ label: 'Terminate contract', danger: true, onSelect: () => setTerminating(true) }] : []),
+    ];
+
     return (
         <>
             <DetailPageTemplate
@@ -109,12 +157,8 @@ const ContractDetailPage: React.FC = () => {
                 title={contract.title}
                 status={<Badge size="sm" tone={meta.tone}>{meta.label}</Badge>}
                 meta={<span className="text-sm text-fg-muted">{contract.contract_number}{customer ? ` · ${customer}` : ''}</span>}
-                primaryAction={canUpdate && contract.status === 'draft'
-                    ? <Button onClick={() => navigate(`${LIST}/${contract.id}/edit`)}>Edit contract</Button>
-                    : undefined}
-                overflowActions={canTerminate && contract.status === 'active'
-                    ? [{ label: 'Terminate contract', danger: true, onSelect: () => setTerminating(true) }]
-                    : undefined}
+                primaryAction={primaryAction}
+                overflowActions={overflowActions.length > 0 ? overflowActions : undefined}
                 sidePanel={(
                     <>
                         <Card title="Owner">
@@ -172,6 +216,8 @@ const ContractDetailPage: React.FC = () => {
     { label: 'Customer', value: customer || '—' },
     { label: 'Status', value: meta.label },
     { label: 'Rate card', value: contract.rate_card_id ? 'Linked' : 'Not linked' },
+    { label: 'Signature', value: contract.signed_offline ? 'Signed offline (evidence on file)' : contract.sign_request_id ? 'Sent to Sign' : '—' },
+    { label: 'Signature note', value: contract.sign_status_note ?? null, hidden: !contract.sign_status_note },
     { label: 'Created', value: formatters.formatDate(contract.created_at) },
     { label: 'Last updated', value: formatters.formatDate(contract.updated_at) },
 ]} />
@@ -199,6 +245,19 @@ const ContractDetailPage: React.FC = () => {
                     )}
                 </Stack>
             </DetailPageTemplate>
+            <SendForSignatureModal
+                open={sending}
+                contract={contract}
+                customerName={customer}
+                onClose={() => setSending(false)}
+                onSent={() => { setSending(false); toast.success('Sent for signature'); void load(); }}
+            />
+            <MarkSignedOfflineModal
+                open={markingOffline}
+                contract={contract}
+                onClose={() => setMarkingOffline(false)}
+                onActivated={() => { setMarkingOffline(false); toast.success('Contract activated'); void load(); }}
+            />
             <Modal
                 open={terminating}
                 onClose={() => setTerminating(false)}

@@ -16,6 +16,7 @@ import { useCrmFeatureFlag } from '../hooks/useCrmFeatureFlag';
 import { FREIGHT_SHIPPING_METHOD_LABELS } from '../utils/contractModel';
 import { S2S_FLAGS, priceLists } from '../services/coreS2sService';
 import { PriceListSelect } from '../components/PriceListSelect';
+import { RateFromCardModal } from '../components/quotes/RateFromCardModal';
 import { QuotePreviewModal } from '../components/QuotePreviewModal';
 import { quoteLinePreTaxAmount, quoteTotals } from '../utils/quoteLineAmounts';
 import { describeReason } from '../services/salesConfigService';
@@ -78,6 +79,7 @@ const QuoteDetailPage = () => {
     const navigate = useNavigate();
     const { recordActivity } = useActivity();
     const shell = useShellBridge();
+    const canRateFromCard = (shell?.permissionsLoaded === true) && (shell?.hasPermission?.('quotes.update') ?? false);
     const canCreateQuote = (shell?.permissionsLoaded === true) && (shell?.hasPermission?.('quotes.create') ?? false) && (shell?.effectiveFlagsLoaded !== false) && (shell?.isFeatureEnabled?.('action:crm:quotes:create') ?? true);
     const canApproveQuote = (shell?.permissionsLoaded === true) && (shell?.hasPermission?.('quotes.approve') ?? false) && (shell?.effectiveFlagsLoaded !== false) && (shell?.isFeatureEnabled?.('action:crm:quotes:approve') ?? true);
     const canConvertQuote = (shell?.permissionsLoaded === true) && (shell?.hasPermission?.('quotes.convert') ?? false) && (shell?.effectiveFlagsLoaded !== false) && (shell?.isFeatureEnabled?.('action:crm:quotes:convert') ?? true);
@@ -110,6 +112,7 @@ const QuoteDetailPage = () => {
     const freightQuotesOn = useCrmFeatureFlag('submodule:crm:freight_quotes');
     const [priceListId, setPriceListId] = useState('');
     const [showPreview, setShowPreview] = useState(false);
+    const [showRateFromCard, setShowRateFromCard] = useState(false);
 
     // Editable fields
     const [title, setTitle] = useState('');
@@ -570,6 +573,7 @@ const QuoteDetailPage = () => {
     const overflowActions = [
         ...secondaryCandidates.slice(2).map(c => ({ label: c.label, onSelect: c.onSelect })),
         ...(canApproveQuote && canApprove ? [{ label: 'Reject', danger: true, onSelect: () => setShowRejectModal(true) }] : []),
+        ...(freightQuotesOn && canRateFromCard && quote.status === 'draft' && !isEditing ? [{ label: 'Rate from card', onSelect: () => setShowRateFromCard(true) }] : []),
         ...(!isEditing ? [{ label: 'Preview Quote', onSelect: () => setShowPreview(true) }] : []),
         ...(!isEditing ? [{ label: 'Print Quote', onSelect: handlePrint }] : []),
     ];
@@ -1102,6 +1106,17 @@ const QuoteDetailPage = () => {
                     />
                 </div>
             </div>
+
+            <RateFromCardModal
+                open={showRateFromCard}
+                quoteId={quote.id}
+                freightLines={lines.filter((l) => l.line_kind === 'freight' && l.id).map((l) => ({
+                    id: l.id as string,
+                    label: `${l.origin_label || '—'} → ${l.destination_label || '—'} · ${l.charge_type_code || l.description}`,
+                }))}
+                onClose={() => setShowRateFromCard(false)}
+                onRated={() => { void fetchQuote(); }}
+            />
 
             <QuotePreviewModal isOpen={showPreview} onClose={() => setShowPreview(false)} document={showPreview ? (buildDocData() as any) : {}} />
 
