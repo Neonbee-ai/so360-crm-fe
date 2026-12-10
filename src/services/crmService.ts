@@ -1611,10 +1611,11 @@ export const documentsApi = {
     // Single-step DMS upload — pushes the file straight to the CRM BE, which
     // streams it into the Document Management Service and creates the documents
     // row (carrying dms_document_id) in one round-trip.
-    upload: async (file: File, entity: { lead_id?: string; deal_id?: string }): Promise<Attachment> => {
+    upload: async (file: File, entity: { lead_id?: string; deal_id?: string; contract_id?: string }): Promise<Attachment> => {
         const doc = await apiClient.uploadMultipart<any>('/documents/upload', file, {
             lead_id: entity.lead_id,
             deal_id: entity.deal_id,
+            contract_id: entity.contract_id,
         });
         return mapDocumentFromApi(doc);
     },

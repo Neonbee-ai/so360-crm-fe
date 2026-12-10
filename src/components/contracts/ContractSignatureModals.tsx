@@ -103,15 +103,14 @@ export const MarkSignedOfflineModal: React.FC<OfflineProps> = ({ open, contract,
     const [submitted, setSubmitted] = useState(false);
     const [saving, setSaving] = useState(false);
     const [failure, setFailure] = useState<string | null>(null);
-    const dealId = contract.deal_id ?? null;
 
     const onConfirm = async () => {
         setSubmitted(true);
-        if (!dealId || !reason.trim() || files.length === 0) return;
+        if (!reason.trim() || files.length === 0) return;
         setSaving(true);
         setFailure(null);
         try {
-            const evidence = await contractService.uploadEvidence(dealId, files[0]);
+            const evidence = await contractService.uploadEvidence({ contractId: contract.id, dealId: contract.deal_id }, files[0]);
             await contractService.activate(contract.id, { signed_offline: true, evidence_document_id: evidence, reason: reason.trim() });
             setSubmitted(false);
             setReason('');
@@ -130,25 +129,20 @@ export const MarkSignedOfflineModal: React.FC<OfflineProps> = ({ open, contract,
             onClose={onClose}
             dismissible={!saving}
             title="Mark signed offline and activate"
-            description="Use this for a contract signed on paper. The signed copy is kept as evidence and the rate card is bound."
+            description="Use this for a contract signed on paper. The signed copy is kept on the contract as evidence and the rate card is bound."
             name="mark-contract-signed-offline"
             footer={(
                 <>
                     <Button variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button>
-                    <Button onClick={() => void onConfirm()} disabled={saving || !dealId}>{saving ? 'Activating…' : 'Activate'}</Button>
+                    <Button onClick={() => void onConfirm()} disabled={saving}>{saving ? 'Activating…' : 'Activate'}</Button>
                 </>
             )}
         >
             <Stack gap="default">
-                {!dealId && (
-                    <Alert variant="warning" title="Link a deal first">
-                        The signed copy is stored on the contract's deal. Edit the contract to link a deal, then try again.
-                    </Alert>
-                )}
                 {failure && <Alert variant="error" title="Not activated">{failure}</Alert>}
                 <FileUpload
                     name="offline-evidence" label="Signed copy" required prompt="Upload the signed contract" accept=".pdf,.png,.jpg,.jpeg"
-                    value={files} onChange={setFiles} disabled={saving || !dealId}
+                    value={files} onChange={setFiles} disabled={saving}
                     error={submitted && files.length === 0 ? 'Attach the signed copy' : undefined}
                 />
                 <Textarea

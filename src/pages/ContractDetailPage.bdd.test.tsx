@@ -205,3 +205,61 @@ describe('Given a closed contract', () => {
     expect(screen.queryByRole('button', { name: /send for signature/i })).toBeNull();
   });
 });
+
+describe('Given the signature actions per status', () => {
+  const has = (n: RegExp) => screen.queryByRole('button', { name: n }) !== null;
+  const withStatus = async (status: string) => {
+    api.get.mockResolvedValue(contract({ status }));
+    renderPage();
+    await screen.findByText('Gulf Ocean Annual');
+  };
+
+  it('When the contract is a draft Then Send for signature is offered, Refresh and Activate contract are not', async () => {
+    await withStatus('draft');
+    expect(has(/send for signature/i)).toBe(true);
+    expect(has(/refresh signature status/i)).toBe(false);
+    expect(has(/activate contract/i)).toBe(false);
+  });
+
+  it('When the contract awaits signature Then Refresh signature status is the primary action and Send for signature is not offered', async () => {
+    await withStatus('pending_signature');
+    expect(has(/refresh signature status/i)).toBe(true);
+    expect(has(/send for signature/i)).toBe(false);
+  });
+
+  it('When the contract is signed Then Activate contract is offered and Send for signature is not', async () => {
+    await withStatus('signed');
+    expect(has(/activate contract/i)).toBe(true);
+    expect(has(/send for signature/i)).toBe(false);
+    expect(has(/refresh signature status/i)).toBe(false);
+  });
+
+  it('When the contract is active Then no signature action is offered', async () => {
+    await withStatus('active');
+    for (const n of [/send for signature/i, /refresh signature status/i, /activate contract/i]) expect(has(n)).toBe(false);
+  });
+
+  it('When the user lacks contracts.update Then no signature action is offered on a draft', async () => {
+    gate.perms = new Set(['contracts.read']);
+    await withStatus('draft');
+    expect(has(/send for signature/i)).toBe(false);
+  });
+
+  it('When action:crm:contracts:activate is off Then Activate contract is not offered on a signed contract', async () => {
+    gate.flags.delete('action:crm:contracts:activate');
+    await withStatus('signed');
+    expect(has(/activate contract/i)).toBe(false);
+  });
+
+  it('When Send for signature is pressed Then the send dialog opens', async () => {
+    await withStatus('draft');
+    fireEvent.click(screen.getByRole('button', { name: /send for signature/i }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+  });
+
+  it('When Refresh signature status is pressed Then POST /contracts/c1/sync-signature is sent', async () => {
+    await withStatus('pending_signature');
+    fireEvent.click(screen.getByRole('button', { name: /refresh signature status/i }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/contracts/c1/sync-signature', {}));
+  });
+});

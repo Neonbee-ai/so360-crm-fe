@@ -201,17 +201,22 @@ describe('MarkSignedOfflineModal', () => {
   });
 
   describe('Given the contract has no deal', () => {
-    it('When rendered Then a Link a deal first warning is shown and Activate is disabled', () => {
+    it('When rendered Then no deal warning is shown and Activate is enabled', () => {
       renderOffline({ contract: contract({ deal_id: null }) });
-      expect(screen.getByText('Link a deal first')).toBeTruthy();
-      expect((screen.getByRole('button', { name: /^activate/i }) as HTMLButtonElement).disabled).toBe(true);
+      expect(screen.queryByText('Link a deal first')).toBeNull();
+      expect((screen.getByRole('button', { name: /^activate/i }) as HTMLButtonElement).disabled).toBe(false);
     });
 
-    it('When Activate is pressed anyway Then nothing is uploaded or activated', () => {
-      renderOffline({ contract: contract({ deal_id: null }) });
+    it('When the signed copy and reason are given Then the copy is attached to the contract and the contract activated', async () => {
+      svc.uploadEvidence.mockResolvedValue('doc-2');
+      svc.activate.mockResolvedValue({ id: 'contract-1', status: 'active' });
+      const { onActivated } = renderOffline({ contract: contract({ deal_id: null }) });
+      const file = attach();
+      reason('Signed on paper');
       activate();
-      expect(svc.uploadEvidence).not.toHaveBeenCalled();
-      expect(svc.activate).not.toHaveBeenCalled();
+      await waitFor(() => expect(onActivated).toHaveBeenCalledTimes(1));
+      expect(svc.uploadEvidence).toHaveBeenCalledWith({ contractId: 'contract-1', dealId: null }, file);
+      expect(svc.activate).toHaveBeenCalledWith('contract-1', expect.objectContaining({ evidence_document_id: 'doc-2' }));
     });
   });
 
@@ -251,7 +256,7 @@ describe('MarkSignedOfflineModal', () => {
       reason('  Signed on paper at the branch ');
       activate();
       await waitFor(() => expect(onActivated).toHaveBeenCalledTimes(1));
-      expect(svc.uploadEvidence).toHaveBeenCalledWith('deal-1', file);
+      expect(svc.uploadEvidence).toHaveBeenCalledWith({ contractId: 'contract-1', dealId: 'deal-1' }, file);
       expect(svc.activate).toHaveBeenCalledWith('contract-1', {
         signed_offline: true,
         evidence_document_id: 'doc-1',

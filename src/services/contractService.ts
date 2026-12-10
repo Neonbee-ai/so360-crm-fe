@@ -70,9 +70,9 @@ export const contractService = {
         unwrapOne<CrmContractDetail>(await crmApiClient.post<unknown>(`/contracts/${id}/sync-signature`, {})),
     activate: async (id: string, body: ActivateContractInput = {}): Promise<CrmContractDetail> =>
         unwrapOne<CrmContractDetail>(await crmApiClient.post<unknown>(`/contracts/${id}/activate`, body)),
-    /** Uploads the paper-signed contract to the contract's deal and returns the document id used as evidence. */
-    uploadEvidence: async (dealId: string, file: File): Promise<string> =>
-        (await documentsApi.upload(file, { deal_id: dealId })).id,
+    /** Uploads the paper-signed contract (to its deal when it has one, else to the contract) and returns the evidence document id. */
+    uploadEvidence: async (target: { contractId: string; dealId?: string | null }, file: File): Promise<string> =>
+        (await documentsApi.upload(file, target.dealId ? { deal_id: target.dealId } : { contract_id: target.contractId })).id,
 };
 
 export interface CustomerOption { value: string; label: string; description?: string }
