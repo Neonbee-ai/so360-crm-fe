@@ -135,7 +135,7 @@ const NeuraAiSummaryCard: React.FC<Props> = ({ leadId, leadLabel, isInboxEnabled
             {isLoading && !summary ? (
                 <div role="status" aria-busy="true" className="space-y-nb-2 text-fg-muted py-4">
                     <Skeleton.List count={3} />
-                    <span className="text-xs">Neura AI is reviewing this {isDeal ? 'deal' : isPartner ? 'partner' : isContract ? 'contract' : 'lead'}…</span>
+                    Neura AI is reviewing this {isDeal ? 'deal' : isPartner ? 'partner' : isContract ? 'contract' : 'lead'}…
                 </div>
             ) : error && !summary ? (
                 <div className="flex items-center gap-2 text-danger py-2">
@@ -146,7 +146,7 @@ const NeuraAiSummaryCard: React.FC<Props> = ({ leadId, leadLabel, isInboxEnabled
                 <p className="text-xs text-fg-subtle leading-relaxed whitespace-pre-wrap">{summary}</p>
             ) : (
                 <div className="flex items-center justify-between gap-nb-2 py-nb-1">
-                    <span className="text-xs text-fg-muted">Get a quick AI summary of this {isDeal ? 'deal' : isPartner ? 'partner' : isContract ? 'contract' : 'lead'}.</span>
+                    Get a quick AI summary of this {isDeal ? 'deal' : isPartner ? 'partner' : isContract ? 'contract' : 'lead'}.
                     <Button variant="secondary" onClick={() => fetchSummary(true)}>Generate summary</Button>
                 </div>
             )}

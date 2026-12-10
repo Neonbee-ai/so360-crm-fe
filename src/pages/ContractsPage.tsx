@@ -70,14 +70,9 @@ const ContractsPage: React.FC = () => {
         {
             key: 'contract',
             header: 'Contract',
-            render: (c) => (
-                <>
-                    <span className="font-medium min-w-0 [overflow-wrap:anywhere]">{c.title}</span>
-                    <span className="block text-xs text-fg-muted">{c.contract_number}</span>
-                </>
-            ),
+            render: (c) => `${c.title} · ${c.contract_number}`,
         },
-        { key: 'customer', header: 'Customer', render: (c) => <span>{customerName(c)}</span> },
+        { key: 'customer', header: 'Customer', render: (c) => customerName(c) },
         {
             key: 'status',
             header: 'Status',
@@ -86,17 +81,17 @@ const ContractsPage: React.FC = () => {
         {
             key: 'validity',
             header: 'Validity',
-            render: (c) => <span>{formatters.formatDate(c.valid_from)} – {formatters.formatDate(c.valid_to)}</span>,
+            render: (c) => `${formatters.formatDate(c.valid_from)} – ${formatters.formatDate(c.valid_to)}`,
         },
         {
             key: 'volume',
             header: 'Committed volume',
             align: 'right',
             render: (c) => (c.committed_volume != null && c.committed_volume_unit
-                ? <span className="tabular-nums">{c.committed_volume} {VOLUME_UNIT_LABELS[c.committed_volume_unit]}</span>
-                : <span className="text-fg-muted">—</span>),
+                ? `${c.committed_volume} ${VOLUME_UNIT_LABELS[c.committed_volume_unit]}`
+                : '—'),
         },
-        { key: 'billing', header: 'Billing', render: (c) => <span>{BILLING_MODE_LABELS[c.billing_mode]}</span> },
+        { key: 'billing', header: 'Billing', render: (c) => BILLING_MODE_LABELS[c.billing_mode] },
     ];
 
     const filterConfig: ListFilterConfig = {

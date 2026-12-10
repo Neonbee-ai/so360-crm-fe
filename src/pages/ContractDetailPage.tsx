@@ -156,15 +156,15 @@ const ContractDetailPage: React.FC = () => {
                 trail={TRAIL}
                 title={contract.title}
                 status={<Badge size="sm" tone={meta.tone}>{meta.label}</Badge>}
-                meta={<span className="text-sm text-fg-muted">{contract.contract_number}{customer ? ` · ${customer}` : ''}</span>}
+                meta={`${contract.contract_number}${customer ? ` · ${customer}` : ''}`}
                 primaryAction={primaryAction}
                 overflowActions={overflowActions.length > 0 ? overflowActions : undefined}
                 sidePanel={(
                     <>
                         <Card title="Owner">
                             {contract.owner_person_id
-                                ? <p className="text-sm text-fg"><PersonName id={contract.owner_person_id} /></p>
-                                : <p className="text-sm text-fg-muted">Unassigned</p>}
+                                ? <PersonName id={contract.owner_person_id} />
+                                : 'Unassigned'}
                         </Card>
                         <Card title="Validity">
                             <DescriptionList layout="inline" columns={1} items={[

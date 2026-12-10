@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-    Button, Card, Combobox, DatePicker, FormField, FormPageTemplate, FormSection, Grid, GridItem, NumberInput,
+    Alert, Button, Card, Combobox, DatePicker, FormField, FormPageTemplate, FormSection, Grid, GridItem, NumberInput,
     PeopleSelector, Select, TextField, Textarea, toast, type ComboboxOption,
 } from '@so360/design-system';
 import { useBusinessSettings } from '@so360/shell-context';
@@ -79,9 +79,9 @@ const ContractFormPage: React.FC = () => {
         return (
             <FormPageTemplate title="Contract" trail={TRAIL}>
                 <Card>
-                    <p role="alert" className="text-sm text-fg-muted">
+                    <Alert variant="error">
                         {loadError ?? 'Only draft contracts can be edited.'}
-                    </p>
+                    </Alert>
                 </Card>
             </FormPageTemplate>
         );

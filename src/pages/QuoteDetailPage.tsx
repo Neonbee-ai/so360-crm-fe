@@ -71,7 +71,7 @@ function freightLineFields(l: QuoteLine): Partial<QuoteLine> {
 }
 
 const freightCell = (value: number | string | null | undefined) =>
-    value == null || value === '' ? <span className="text-fg-muted">—</span> : <span className="tabular-nums">{value}</span>;
+    value == null || value === '' ? '—' : String(value);
 
 const QuoteDetailPage = () => {
     const [confirm, confirmDialog] = useConfirm();
@@ -841,15 +841,15 @@ const QuoteDetailPage = () => {
                                         key: 'freight_lane',
                                         header: 'Lane',
                                         render: ({ line }: QuoteLineRow) => line.line_kind === 'freight' && (line.origin_label || line.destination_label)
-                                            ? <span data-testid="quote-line-lane">{line.origin_label || '—'} → {line.destination_label || '—'}</span>
-                                            : <span className="text-fg-muted">—</span>,
+                                            ? `${line.origin_label || '—'} → ${line.destination_label || '—'}`
+                                            : '—',
                                     },
                                     {
                                         key: 'freight_mode',
                                         header: 'Mode',
                                         render: ({ line }: QuoteLineRow) => line.shipping_method
-                                            ? <span>{FREIGHT_SHIPPING_METHOD_LABELS[line.shipping_method] ?? line.shipping_method}</span>
-                                            : <span className="text-fg-muted">—</span>,
+                                            ? (FREIGHT_SHIPPING_METHOD_LABELS[line.shipping_method] ?? line.shipping_method)
+                                            : '—',
                                     },
                                     { key: 'freight_pieces', header: 'Pieces', align: 'right', render: ({ line }: QuoteLineRow) => freightCell(line.pieces) },
                                     { key: 'freight_weight', header: 'Weight (kg)', align: 'right', render: ({ line }: QuoteLineRow) => freightCell(line.weight_kg) },
@@ -860,7 +860,7 @@ const QuoteDetailPage = () => {
                                         header: 'Charge type',
                                         render: ({ line }: QuoteLineRow) => line.charge_type_code
                                             ? <Badge size="sm" tone="neutral">{line.charge_type_code}</Badge>
-                                            : <span className="text-fg-muted">—</span>,
+                                            : '—',
                                     },
                                 ] : []),
                                 {
