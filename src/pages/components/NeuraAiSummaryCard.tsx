@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Button, Card, IconButton, Skeleton } from '@so360/design-system';
+import { Button, Card, IconButton, Skeleton, Text } from '@so360/design-system';
 import { RefreshCw, AlertCircle } from 'lucide-react';
 import { neuraAiService, inboxIntegrationApi, NeuraEntityRef } from '../../services/crmService';
 
@@ -135,7 +135,7 @@ const NeuraAiSummaryCard: React.FC<Props> = ({ leadId, leadLabel, isInboxEnabled
             {isLoading && !summary ? (
                 <div role="status" aria-busy="true" className="space-y-nb-2 text-fg-muted py-4">
                     <Skeleton.List count={3} />
-                    Neura AI is reviewing this {isDeal ? 'deal' : isPartner ? 'partner' : isContract ? 'contract' : 'lead'}…
+                    <Text size="caption">Neura AI is reviewing this {isDeal ? 'deal' : isPartner ? 'partner' : isContract ? 'contract' : 'lead'}…</Text>
                 </div>
             ) : error && !summary ? (
                 <div className="flex items-center gap-2 text-danger py-2">
@@ -146,7 +146,7 @@ const NeuraAiSummaryCard: React.FC<Props> = ({ leadId, leadLabel, isInboxEnabled
                 <p className="text-xs text-fg-subtle leading-relaxed whitespace-pre-wrap">{summary}</p>
             ) : (
                 <div className="flex items-center justify-between gap-nb-2 py-nb-1">
-                    Get a quick AI summary of this {isDeal ? 'deal' : isPartner ? 'partner' : isContract ? 'contract' : 'lead'}.
+                    <Text tone="muted" size="caption">Get a quick AI summary of this {isDeal ? 'deal' : isPartner ? 'partner' : isContract ? 'contract' : 'lead'}.</Text>
                     <Button variant="secondary" onClick={() => fetchSummary(true)}>Generate summary</Button>
                 </div>
             )}

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FileSignature } from 'lucide-react';
 import {
-    Badge, Button, Combobox, DataTable, EmptyState, ListPageTemplate, SearchInput,
+    Badge, Button, Combobox, DataTable, EmptyState, ListPageTemplate, SearchInput, Text,
     type DataTableColumn, type FilterValues, type ListFilterConfig,
 } from '@so360/design-system';
 import { useBusinessSettings, useShellBridge } from '@so360/shell-context';
@@ -70,7 +70,13 @@ const ContractsPage: React.FC = () => {
         {
             key: 'contract',
             header: 'Contract',
-            render: (c) => `${c.title} · ${c.contract_number}`,
+            render: (c) => (
+                <>
+                    <Text tone="strong" wrap="anywhere">{c.title}</Text>
+                    {' '}
+                    <Text tone="muted" size="caption">{c.contract_number}</Text>
+                </>
+            ),
         },
         { key: 'customer', header: 'Customer', render: (c) => customerName(c) },
         {
@@ -88,8 +94,8 @@ const ContractsPage: React.FC = () => {
             header: 'Committed volume',
             align: 'right',
             render: (c) => (c.committed_volume != null && c.committed_volume_unit
-                ? `${c.committed_volume} ${VOLUME_UNIT_LABELS[c.committed_volume_unit]}`
-                : '—'),
+                ? <Text numeric>{c.committed_volume} {VOLUME_UNIT_LABELS[c.committed_volume_unit]}</Text>
+                : <Text tone="muted">—</Text>),
         },
         { key: 'billing', header: 'Billing', render: (c) => BILLING_MODE_LABELS[c.billing_mode] },
     ];

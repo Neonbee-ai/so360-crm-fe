@@ -5,7 +5,7 @@ import { canDownloadQuotePdf, downloadQuotePdf } from '../utils/quotePdfDownload
 import { Modal } from '../components/common/Modal';
 import { crmService } from '../services/crmService';
 import { RecordNotFound } from '../components/common/RecordNotFound';
-import { toast, getErrorMessage, useConfirm, DetailPageTemplate, Button, Card, Badge, Alert, TextField, Textarea, Select, DataTable, IconButton, type DataTableColumn, type BadgeTone, Grid, GridItem, EmptyState } from '@so360/design-system';
+import { toast, getErrorMessage, useConfirm, DetailPageTemplate, Button, Card, Badge, Alert, TextField, Textarea, Select, DataTable, IconButton, Text, type DataTableColumn, type BadgeTone, Grid, GridItem, EmptyState } from '@so360/design-system';
 import { Quote, QuoteLine, QuoteStatus, ProductPickerSelection, Lead } from '../types/crm';
 import { INCOTERMS_2020, INCOTERM_LABELS } from '../utils/incoterms';
 import { useBusinessSettings, useActivity, useShellBridge, useOrganization } from '@so360/shell-context';
@@ -71,7 +71,7 @@ function freightLineFields(l: QuoteLine): Partial<QuoteLine> {
 }
 
 const freightCell = (value: number | string | null | undefined) =>
-    value == null || value === '' ? '—' : String(value);
+    value == null || value === '' ? <Text tone="muted">—</Text> : <Text numeric>{value}</Text>;
 
 const QuoteDetailPage = () => {
     const [confirm, confirmDialog] = useConfirm();
@@ -841,15 +841,15 @@ const QuoteDetailPage = () => {
                                         key: 'freight_lane',
                                         header: 'Lane',
                                         render: ({ line }: QuoteLineRow) => line.line_kind === 'freight' && (line.origin_label || line.destination_label)
-                                            ? `${line.origin_label || '—'} → ${line.destination_label || '—'}`
-                                            : '—',
+                                            ? <Text data-testid="quote-line-lane">{line.origin_label || '—'} → {line.destination_label || '—'}</Text>
+                                            : <Text tone="muted">—</Text>,
                                     },
                                     {
                                         key: 'freight_mode',
                                         header: 'Mode',
                                         render: ({ line }: QuoteLineRow) => line.shipping_method
-                                            ? (FREIGHT_SHIPPING_METHOD_LABELS[line.shipping_method] ?? line.shipping_method)
-                                            : '—',
+                                            ? <Text>{FREIGHT_SHIPPING_METHOD_LABELS[line.shipping_method] ?? line.shipping_method}</Text>
+                                            : <Text tone="muted">—</Text>,
                                     },
                                     { key: 'freight_pieces', header: 'Pieces', align: 'right', render: ({ line }: QuoteLineRow) => freightCell(line.pieces) },
                                     { key: 'freight_weight', header: 'Weight (kg)', align: 'right', render: ({ line }: QuoteLineRow) => freightCell(line.weight_kg) },
@@ -860,7 +860,7 @@ const QuoteDetailPage = () => {
                                         header: 'Charge type',
                                         render: ({ line }: QuoteLineRow) => line.charge_type_code
                                             ? <Badge size="sm" tone="neutral">{line.charge_type_code}</Badge>
-                                            : '—',
+                                            : <Text tone="muted">—</Text>,
                                     },
                                 ] : []),
                                 {

@@ -90,114 +90,110 @@ const ContractFormPage: React.FC = () => {
     return (
         <FormPageTemplate
             trail={TRAIL}
+            formId="contract-form"
+            onSubmit={() => onSave()}
             title={isEdit ? 'Edit contract' : 'New contract'}
             secondaryAction={<Button type="button" variant="secondary" onClick={() => navigate(isEdit ? `${LIST}/${id}` : LIST)}>Cancel</Button>}
-            primaryAction={<Button type="button" disabled={saving} onClick={() => void onSave()}>{saving ? 'Saving…' : 'Save'}</Button>}
+            primaryAction={<Button type="submit" form="contract-form" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>}
         >
-            <form
-                className="flex flex-col gap-nb-3"
-                onSubmit={(e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); void onSave(); }}
-                noValidate
-            >
-                <FormSection title="Contract">
-                    <TextField
-                        label="Title" name="contract-title" required error={errors.title} value={values.title}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('title', e.target.value)}
+            <FormSection title="Contract">
+                <TextField
+                    label="Title" name="contract-title" required error={errors.title} value={values.title}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('title', e.target.value)}
+                />
+                <Combobox
+                    label="Customer" name="contract-customer" required error={errors.customer_id}
+                    options={customer ? [customer] : []}
+                    value={values.customer_id || null}
+                    loadOptions={loadCustomerOptions}
+                    clearable
+                    onChange={(v, o) => { set('customer_id', v ?? ''); setCustomer(o); }}
+                />
+                <FormField label="Owner" name="contract-owner">
+                    <PeopleSelector
+                        clearable loadOptions={loadDirectoryPeople}
+                        value={values.owner_person_id || undefined}
+                        onChange={(pid) => set('owner_person_id', personIdOf(pid))}
                     />
-                    <Combobox
-                        label="Customer" name="contract-customer" required error={errors.customer_id}
-                        options={customer ? [customer] : []}
-                        value={values.customer_id || null}
-                        loadOptions={loadCustomerOptions}
-                        clearable
-                        onChange={(v, o) => { set('customer_id', v ?? ''); setCustomer(o); }}
-                    />
-                    <FormField label="Owner" name="contract-owner">
-                        <PeopleSelector
-                            clearable loadOptions={loadDirectoryPeople}
-                            value={values.owner_person_id || undefined}
-                            onChange={(pid) => set('owner_person_id', personIdOf(pid))}
+                </FormField>
+            </FormSection>
+
+            <FormSection title="Validity and value">
+                <Grid gap="md">
+                    <GridItem span={{ md: 4, lg: 6 }}>
+                        <DatePicker
+                            label="Valid from" name="contract-valid-from" required error={errors.valid_from}
+                            value={values.valid_from} onChange={(v) => set('valid_from', v)}
                         />
-                    </FormField>
-                </FormSection>
+                    </GridItem>
+                    <GridItem span={{ md: 4, lg: 6 }}>
+                        <DatePicker
+                            label="Valid to" name="contract-valid-to" required error={errors.valid_to}
+                            value={values.valid_to} onChange={(v) => set('valid_to', v)}
+                        />
+                    </GridItem>
+                    <GridItem span={{ md: 4, lg: 4 }}>
+                        <TextField
+                            label="Currency" name="contract-currency" required error={errors.currency} value={values.currency}
+                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('currency', e.target.value.toUpperCase().slice(0, 3))}
+                        />
+                    </GridItem>
+                    <GridItem span={{ md: 4, lg: 4 }}>
+                        <NumberInput
+                            label="Committed volume" name="contract-volume" min={0} error={errors.committed_volume}
+                            value={values.committed_volume} onChange={(n) => set('committed_volume', n)}
+                        />
+                    </GridItem>
+                    <GridItem span={{ md: 4, lg: 4 }}>
+                        <Select
+                            label="Volume unit" name="contract-volume-unit" placeholder="Select unit" error={errors.committed_volume_unit}
+                            options={optionsFrom(VOLUME_UNIT_LABELS)} value={values.committed_volume_unit}
+                            onValueChange={(v) => set('committed_volume_unit', v as ContractFormValues['committed_volume_unit'])}
+                        />
+                    </GridItem>
+                    <GridItem span={{ md: 4, lg: 6 }}>
+                        <Select
+                            label="Commitment period" name="contract-commitment-period" placeholder="Select period"
+                            options={optionsFrom(COMMITMENT_PERIOD_LABELS)} value={values.commitment_period}
+                            onValueChange={(v) => set('commitment_period', v as ContractFormValues['commitment_period'])}
+                        />
+                    </GridItem>
+                </Grid>
+            </FormSection>
 
-                <FormSection title="Validity and value">
-                    <Grid gap="md">
-                        <GridItem span={{ md: 4, lg: 6 }}>
-                            <DatePicker
-                                label="Valid from" name="contract-valid-from" required error={errors.valid_from}
-                                value={values.valid_from} onChange={(v) => set('valid_from', v)}
-                            />
-                        </GridItem>
-                        <GridItem span={{ md: 4, lg: 6 }}>
-                            <DatePicker
-                                label="Valid to" name="contract-valid-to" required error={errors.valid_to}
-                                value={values.valid_to} onChange={(v) => set('valid_to', v)}
-                            />
-                        </GridItem>
-                        <GridItem span={{ md: 4, lg: 4 }}>
-                            <TextField
-                                label="Currency" name="contract-currency" required error={errors.currency} value={values.currency}
-                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('currency', e.target.value.toUpperCase().slice(0, 3))}
-                            />
-                        </GridItem>
-                        <GridItem span={{ md: 4, lg: 4 }}>
-                            <NumberInput
-                                label="Committed volume" name="contract-volume" min={0} error={errors.committed_volume}
-                                value={values.committed_volume} onChange={(n) => set('committed_volume', n)}
-                            />
-                        </GridItem>
-                        <GridItem span={{ md: 4, lg: 4 }}>
-                            <Select
-                                label="Volume unit" name="contract-volume-unit" placeholder="Select unit" error={errors.committed_volume_unit}
-                                options={optionsFrom(VOLUME_UNIT_LABELS)} value={values.committed_volume_unit}
-                                onValueChange={(v) => set('committed_volume_unit', v as ContractFormValues['committed_volume_unit'])}
-                            />
-                        </GridItem>
-                        <GridItem span={{ md: 4, lg: 6 }}>
-                            <Select
-                                label="Commitment period" name="contract-commitment-period" placeholder="Select period"
-                                options={optionsFrom(COMMITMENT_PERIOD_LABELS)} value={values.commitment_period}
-                                onValueChange={(v) => set('commitment_period', v as ContractFormValues['commitment_period'])}
-                            />
-                        </GridItem>
-                    </Grid>
-                </FormSection>
+            <FormSection title="Billing">
+                <Grid gap="md">
+                    <GridItem span={{ md: 4, lg: 6 }}>
+                        <Select
+                            label="Billing mode" name="contract-billing-mode" required
+                            options={optionsFrom(BILLING_MODE_LABELS)} value={values.billing_mode}
+                            onValueChange={(v) => set('billing_mode', v as ContractFormValues['billing_mode'])}
+                        />
+                    </GridItem>
+                    <GridItem span={{ md: 4, lg: 6 }}>
+                        <Select
+                            label="Billing cycle" name="contract-billing-cycle" required
+                            options={optionsFrom(BILLING_CYCLE_LABELS)} value={values.billing_cycle}
+                            onValueChange={(v) => set('billing_cycle', v as ContractFormValues['billing_cycle'])}
+                        />
+                    </GridItem>
+                </Grid>
+                <TextField
+                    label="Payment terms" name="contract-payment-terms" value={values.payment_terms}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('payment_terms', e.target.value)}
+                />
+            </FormSection>
 
-                <FormSection title="Billing">
-                    <Grid gap="md">
-                        <GridItem span={{ md: 4, lg: 6 }}>
-                            <Select
-                                label="Billing mode" name="contract-billing-mode" required
-                                options={optionsFrom(BILLING_MODE_LABELS)} value={values.billing_mode}
-                                onValueChange={(v) => set('billing_mode', v as ContractFormValues['billing_mode'])}
-                            />
-                        </GridItem>
-                        <GridItem span={{ md: 4, lg: 6 }}>
-                            <Select
-                                label="Billing cycle" name="contract-billing-cycle" required
-                                options={optionsFrom(BILLING_CYCLE_LABELS)} value={values.billing_cycle}
-                                onValueChange={(v) => set('billing_cycle', v as ContractFormValues['billing_cycle'])}
-                            />
-                        </GridItem>
-                    </Grid>
-                    <TextField
-                        label="Payment terms" name="contract-payment-terms" value={values.payment_terms}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('payment_terms', e.target.value)}
-                    />
-                </FormSection>
-
-                <FormSection title="Terms and notes">
-                    <Textarea
-                        label="Terms" name="contract-terms" rows={4} value={values.terms}
-                        onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => set('terms', e.target.value)}
-                    />
-                    <Textarea
-                        label="Notes" name="contract-notes" rows={3} value={values.notes}
-                        onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => set('notes', e.target.value)}
-                    />
-                </FormSection>
-            </form>
+            <FormSection title="Terms and notes">
+                <Textarea
+                    label="Terms" name="contract-terms" rows={4} value={values.terms}
+                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => set('terms', e.target.value)}
+                />
+                <Textarea
+                    label="Notes" name="contract-notes" rows={3} value={values.notes}
+                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => set('notes', e.target.value)}
+                />
+            </FormSection>
         </FormPageTemplate>
     );
 };

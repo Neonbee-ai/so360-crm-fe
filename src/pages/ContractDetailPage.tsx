@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-    Badge, Button, Card, DatePicker, DescriptionList, DetailPageTemplate, EmptyState, Modal, Stack, Textarea, Timeline, toast,
+    Badge, Button, Card, DatePicker, DescriptionList, DetailPageTemplate, EmptyState, Modal, Stack, Text, Textarea, Timeline, toast,
 } from '@so360/design-system';
 import { useBusinessSettings, useShellBridge } from '@so360/shell-context';
 import { useFormatters } from '@so360/formatters';
@@ -156,7 +156,7 @@ const ContractDetailPage: React.FC = () => {
                 trail={TRAIL}
                 title={contract.title}
                 status={<Badge size="sm" tone={meta.tone}>{meta.label}</Badge>}
-                meta={`${contract.contract_number}${customer ? ` · ${customer}` : ''}`}
+                meta={<Text tone="muted" size="sm">{contract.contract_number}{customer ? ` · ${customer}` : ''}</Text>}
                 primaryAction={primaryAction}
                 overflowActions={overflowActions.length > 0 ? overflowActions : undefined}
                 sidePanel={(
@@ -164,7 +164,7 @@ const ContractDetailPage: React.FC = () => {
                         <Card title="Owner">
                             {contract.owner_person_id
                                 ? <PersonName id={contract.owner_person_id} />
-                                : 'Unassigned'}
+                                : <Text tone="muted">Unassigned</Text>}
                         </Card>
                         <Card title="Validity">
                             <DescriptionList layout="inline" columns={1} items={[
