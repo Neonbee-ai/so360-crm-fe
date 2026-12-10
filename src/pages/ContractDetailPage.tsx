@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-    Badge, Button, Card, DatePicker, DescriptionList, DetailPageTemplate, EmptyState, Modal, Textarea, toast,
+    Badge, Button, Card, DatePicker, DescriptionList, DetailPageTemplate, EmptyState, Modal, Stack, Textarea, Timeline, toast,
 } from '@so360/design-system';
 import { useBusinessSettings, useShellBridge } from '@so360/shell-context';
 import { useFormatters } from '@so360/formatters';
@@ -149,26 +149,22 @@ const ContractDetailPage: React.FC = () => {
                             />
                         )}
                         <Card title="Activity" padding="none">
-                            {events.length === 0 ? (
-                                <p className="p-nb-3 text-sm text-fg-muted">No activity yet</p>
-                            ) : (
-                                <div className="divide-y divide-line">
-                                    {events.map((ev) => (
-                                        <div key={ev.id} className="p-nb-3">
-                                            <p className="text-sm text-fg font-medium">
-                                                {ev.from_status ? `${CONTRACT_STATUS_META[ev.from_status].label} → ` : ''}{CONTRACT_STATUS_META[ev.to_status].label}
-                                            </p>
-                                            {ev.reason && <p className="text-xs text-fg-muted mt-1 [overflow-wrap:anywhere]">{ev.reason}</p>}
-                                            <p className="text-xs text-fg-muted mt-1">{formatters.formatDateTime(ev.created_at)}</p>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
+                            <Timeline
+                                name="contract-activity"
+                                items={events.map((ev) => ({
+                                    id: ev.id,
+                                    title: `${ev.from_status ? `${CONTRACT_STATUS_META[ev.from_status].label} → ` : ''}${CONTRACT_STATUS_META[ev.to_status].label}`,
+                                    body: ev.reason || undefined,
+                                    time: formatters.formatDateTime(ev.created_at),
+                                    dateTime: ev.created_at,
+                                }))}
+                                emptyState={<EmptyState title="No activity yet" name="contract-activity-empty" />}
+                            />
                         </Card>
                     </>
                 )}
             >
-                <div className="flex flex-col gap-nb-3">
+                <Stack gap="default">
                     <Card title="Contract details">
                         <DescriptionList layout="inline" columns={1} items={[
     { label: 'Contract number', value: contract.contract_number },
@@ -201,7 +197,7 @@ const ContractDetailPage: React.FC = () => {
 ]} />
                         </Card>
                     )}
-                </div>
+                </Stack>
             </DetailPageTemplate>
             <Modal
                 open={terminating}
@@ -217,7 +213,7 @@ const ContractDetailPage: React.FC = () => {
                     </>
                 )}
             >
-                <div className="flex flex-col gap-nb-3">
+                <Stack gap="default">
                     <Textarea
                         label="Reason" name="terminate-reason" rows={3} required value={reason}
                         error={reasonError}
@@ -228,7 +224,7 @@ const ContractDetailPage: React.FC = () => {
                         error={dateError}
                         onChange={setEffectiveDate}
                     />
-                </div>
+                </Stack>
             </Modal>
         </>
     );
