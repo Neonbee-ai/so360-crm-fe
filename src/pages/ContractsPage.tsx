@@ -18,9 +18,9 @@ const BASE = '/crm/contracts';
 
 const ContractsPage: React.FC = () => {
     const navigate = useNavigate();
-    const shell = useShellBridge() as any;
-    const canCreate = shell?.hasPermission?.('contracts.create') ?? false;
-    const canUpdate = shell?.hasPermission?.('contracts.update') ?? false;
+    const shell = useShellBridge();
+    const canCreate = shell.hasPermission('contracts.create');
+    const canUpdate = shell.hasPermission('contracts.update');
     const { settings } = useBusinessSettings();
     const formatters = useFormatters({
         currency: settings?.base_currency || 'XXX',

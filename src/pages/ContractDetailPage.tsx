@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-    Badge, Button, Card, DatePicker, DetailPageTemplate, EmptyState, Modal, Textarea, toast,
+    Badge, Button, Card, DatePicker, DescriptionList, DetailPageTemplate, EmptyState, Modal, Textarea, toast,
 } from '@so360/design-system';
 import { useBusinessSettings, useShellBridge } from '@so360/shell-context';
 import { useFormatters } from '@so360/formatters';
@@ -17,18 +17,11 @@ import NeuraAiSummaryCard from './components/NeuraAiSummaryCard';
 const LIST = '/crm/contracts';
 const TRAIL = [{ label: 'Contracts', to: LIST }];
 
-const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-    <div className="flex items-start justify-between gap-nb-2">
-        <dt className="text-xs text-fg-muted">{label}</dt>
-        <dd className="text-sm text-fg text-right min-w-0 [overflow-wrap:anywhere]">{children}</dd>
-    </div>
-);
-
 const ContractDetailPage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
-    const shell = useShellBridge() as any;
-    const canUpdate = shell?.hasPermission?.('contracts.update') ?? false;
+    const shell = useShellBridge();
+    const canUpdate = shell.hasPermission('contracts.update');
     const terminateFlag = useCrmFeatureFlag('action:crm:contracts:activate');
     const canTerminate = canUpdate && terminateFlag;
     const canUseNeuraAi = useCrmFeatureFlag('submodule:crm:neura_ai_copilot');
@@ -130,26 +123,22 @@ const ContractDetailPage: React.FC = () => {
                                 : <p className="text-sm text-fg-muted">Unassigned</p>}
                         </Card>
                         <Card title="Validity">
-                            <dl className="flex flex-col gap-nb-2">
-                                <Row label="Valid from">{formatters.formatDate(contract.valid_from)}</Row>
-                                <Row label="Valid to">{formatters.formatDate(contract.valid_to)}</Row>
-                                {contract.signed_at && <Row label="Signed">{formatters.formatDate(contract.signed_at)}</Row>}
-                                {contract.activated_at && <Row label="Activated">{formatters.formatDate(contract.activated_at)}</Row>}
-                                {contract.terminated_at && <Row label="Terminated">{formatters.formatDate(contract.terminated_at)}</Row>}
-                            </dl>
+                            <DescriptionList layout="inline" columns={1} items={[
+    { label: 'Valid from', value: formatters.formatDate(contract.valid_from) },
+    { label: 'Valid to', value: formatters.formatDate(contract.valid_to) },
+    { label: 'Signed', value: contract.signed_at ? formatters.formatDate(contract.signed_at) : null, hidden: !contract.signed_at },
+    { label: 'Activated', value: contract.activated_at ? formatters.formatDate(contract.activated_at) : null, hidden: !contract.activated_at },
+    { label: 'Terminated', value: contract.terminated_at ? formatters.formatDate(contract.terminated_at) : null, hidden: !contract.terminated_at },
+]} />
                         </Card>
                         <Card title="Value">
-                            <dl className="flex flex-col gap-nb-2">
-                                <Row label="Currency">{contract.currency}</Row>
-                                <Row label="Committed volume">
-                                    {contract.committed_volume != null && contract.committed_volume_unit
-                                        ? `${formatNumber(Number(contract.committed_volume))} ${VOLUME_UNIT_LABELS[contract.committed_volume_unit]}`
-                                        : '—'}
-                                </Row>
-                                <Row label="Commitment period">
-                                    {contract.commitment_period ? COMMITMENT_PERIOD_LABELS[contract.commitment_period] : '—'}
-                                </Row>
-                            </dl>
+                            <DescriptionList layout="inline" columns={1} items={[
+    { label: 'Currency', value: contract.currency },
+    { label: 'Committed volume', value: contract.committed_volume != null && contract.committed_volume_unit
+        ? `${formatNumber(Number(contract.committed_volume))} ${VOLUME_UNIT_LABELS[contract.committed_volume_unit]}`
+        : '—' },
+    { label: 'Commitment period', value: contract.commitment_period ? COMMITMENT_PERIOD_LABELS[contract.commitment_period] : '—' },
+]} />
                         </Card>
                         {canUseNeuraAi && (
                             <NeuraAiSummaryCard
@@ -181,35 +170,35 @@ const ContractDetailPage: React.FC = () => {
             >
                 <div className="flex flex-col gap-nb-3">
                     <Card title="Contract details">
-                        <dl className="flex flex-col gap-nb-2">
-                            <Row label="Contract number">{contract.contract_number}</Row>
-                            <Row label="Title">{contract.title}</Row>
-                            <Row label="Customer">{customer || '—'}</Row>
-                            <Row label="Status">{meta.label}</Row>
-                            <Row label="Rate card">{contract.rate_card_id ? 'Linked' : 'Not linked'}</Row>
-                            <Row label="Created">{formatters.formatDate(contract.created_at)}</Row>
-                            <Row label="Last updated">{formatters.formatDate(contract.updated_at)}</Row>
-                        </dl>
+                        <DescriptionList layout="inline" columns={1} items={[
+    { label: 'Contract number', value: contract.contract_number },
+    { label: 'Title', value: contract.title },
+    { label: 'Customer', value: customer || '—' },
+    { label: 'Status', value: meta.label },
+    { label: 'Rate card', value: contract.rate_card_id ? 'Linked' : 'Not linked' },
+    { label: 'Created', value: formatters.formatDate(contract.created_at) },
+    { label: 'Last updated', value: formatters.formatDate(contract.updated_at) },
+]} />
                     </Card>
                     <Card title="Billing">
-                        <dl className="flex flex-col gap-nb-2">
-                            <Row label="Billing mode">{BILLING_MODE_LABELS[contract.billing_mode]}</Row>
-                            <Row label="Billing cycle">{BILLING_CYCLE_LABELS[contract.billing_cycle]}</Row>
-                            <Row label="Payment terms">{contract.payment_terms || '—'}</Row>
-                        </dl>
+                        <DescriptionList layout="inline" columns={1} items={[
+    { label: 'Billing mode', value: BILLING_MODE_LABELS[contract.billing_mode] },
+    { label: 'Billing cycle', value: BILLING_CYCLE_LABELS[contract.billing_cycle] },
+    { label: 'Payment terms', value: contract.payment_terms || '—' },
+]} />
                     </Card>
                     <Card title="Terms and notes">
-                        <dl className="flex flex-col gap-nb-2">
-                            <Row label="Terms">{contract.terms || '—'}</Row>
-                            <Row label="Notes">{contract.notes || '—'}</Row>
-                        </dl>
+                        <DescriptionList layout="inline" columns={1} items={[
+    { label: 'Terms', value: contract.terms || '—' },
+    { label: 'Notes', value: contract.notes || '—' },
+]} />
                     </Card>
                     {contract.status === 'terminated' && (
                         <Card title="Termination">
-                            <dl className="flex flex-col gap-nb-2">
-                                <Row label="Terminated on">{contract.terminated_at ? formatters.formatDate(contract.terminated_at) : '—'}</Row>
-                                <Row label="Reason">{contract.termination_reason || '—'}</Row>
-                            </dl>
+                            <DescriptionList layout="inline" columns={1} items={[
+    { label: 'Terminated on', value: contract.terminated_at ? formatters.formatDate(contract.terminated_at) : '—' },
+    { label: 'Reason', value: contract.termination_reason || '—' },
+]} />
                         </Card>
                     )}
                 </div>
