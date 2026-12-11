@@ -58,13 +58,13 @@ beforeEach(() => {
 describe('Given a contract record', () => {
   it('When it loads Then the record is fetched by id', async () => {
     renderPage();
-    await screen.findByText('Gulf Ocean Annual');
+    await screen.findAllByText('Gulf Ocean Annual'); // heading and the Title row
     expect(api.get).toHaveBeenCalledWith('/contracts/c1');
   });
 
   it('When it loads Then number, title, customer, owner, validity, currency and status all show', async () => {
     renderPage();
-    await screen.findByText('Gulf Ocean Annual');
+    await screen.findAllByText('Gulf Ocean Annual'); // heading and the Title row
     expect(screen.getAllByText(/CON-0001/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Acme Logistics/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Asha Menon/).length).toBeGreaterThan(0);
@@ -76,7 +76,7 @@ describe('Given a contract record', () => {
 
   it('When it loads Then committed volume, billing terms, payment terms, terms and notes all show', async () => {
     renderPage();
-    await screen.findByText('Gulf Ocean Annual');
+    await screen.findAllByText('Gulf Ocean Annual'); // heading and the Title row
     expect(screen.getAllByText(/500/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/consolidated/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/monthly/i).length).toBeGreaterThan(0);
@@ -119,7 +119,7 @@ describe('Given a draft contract', () => {
   it('When the user lacks contracts.update Then Edit is not offered', async () => {
     gate.perms = new Set(['contracts.read']);
     renderPage();
-    await screen.findByText('Gulf Ocean Annual');
+    await screen.findAllByText('Gulf Ocean Annual'); // heading and the Title row
     expect(screen.queryByRole('button', { name: /edit contract/i })).toBeNull();
   });
 
@@ -134,7 +134,7 @@ describe('Given a draft contract', () => {
   it('When action:crm:contracts:activate is off Then Activate is not offered', async () => {
     gate.flags.delete('action:crm:contracts:activate');
     renderPage();
-    await screen.findByText('Gulf Ocean Annual');
+    await screen.findAllByText('Gulf Ocean Annual'); // heading and the Title row
     expect(screen.queryByRole('button', { name: /^activate/i })).toBeNull();
   });
 
@@ -148,7 +148,7 @@ describe('Given a draft contract', () => {
 
   it('When the contract is a draft Then Terminate is not offered', async () => {
     renderPage();
-    await screen.findByText('Gulf Ocean Annual');
+    await screen.findAllByText('Gulf Ocean Annual'); // heading and the Title row
     expect(screen.queryByRole('button', { name: /^terminate/i })).toBeNull();
   });
 });
@@ -184,7 +184,7 @@ describe('Given an active contract', () => {
   it('When the user lacks contracts.update Then Terminate is not offered', async () => {
     gate.perms = new Set(['contracts.read']);
     renderPage();
-    await screen.findByText('Gulf Ocean Annual');
+    await screen.findAllByText('Gulf Ocean Annual'); // heading and the Title row
     expect(screen.queryByRole('button', { name: /^terminate/i })).toBeNull();
   });
 });
@@ -193,7 +193,7 @@ describe('Given a closed contract', () => {
   it.each(['terminated', 'cancelled', 'expired'])('When status is %s Then no edit, activate, cancel or terminate action shows', async (status) => {
     api.get.mockResolvedValue(contract({ status }));
     renderPage();
-    await screen.findByText('Gulf Ocean Annual');
+    await screen.findAllByText('Gulf Ocean Annual'); // heading and the Title row
     for (const n of [/edit contract/i, /^activate/i, /^cancel contract/i, /^terminate/i]) {
       expect(screen.queryByRole('button', { name: n })).toBeNull();
     }
@@ -201,7 +201,7 @@ describe('Given a closed contract', () => {
 
   it('When the contract has no signature flow Then no Send for signature placeholder shows', async () => {
     renderPage();
-    await screen.findByText('Gulf Ocean Annual');
+    await screen.findAllByText('Gulf Ocean Annual'); // heading and the Title row
     expect(screen.queryByRole('button', { name: /send for signature/i })).toBeNull();
   });
 });
@@ -211,7 +211,7 @@ describe('Given the signature actions per status', () => {
   const withStatus = async (status: string) => {
     api.get.mockResolvedValue(contract({ status }));
     renderPage();
-    await screen.findByText('Gulf Ocean Annual');
+    await screen.findAllByText('Gulf Ocean Annual'); // heading and the Title row
   };
 
   it('When the contract is a draft Then Send for signature is offered, Refresh and Activate contract are not', async () => {

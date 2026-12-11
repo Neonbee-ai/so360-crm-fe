@@ -30,6 +30,7 @@ vi.mock('@so360/shell-context', async (importActual) => ({
   }),
 }));
 
+import { toast } from '@so360/design-system';
 import ContractFormPage from './ContractFormPage';
 
 const renderPage = () => render(<MemoryRouter><ContractFormPage /></MemoryRouter>);
@@ -119,6 +120,7 @@ describe('Given the create form', () => {
   });
 
   it('When the BE rejects the create Then the server message shows and the user stays on the form', async () => {
+    const toastError = vi.spyOn(toast, 'error');
     api.post.mockRejectedValue(Object.assign(new Error('Overlapping contract exists'), { status: 409 }));
     renderPage();
     await screen.findByLabelText(/title/i);
@@ -127,7 +129,8 @@ describe('Given the create form', () => {
     type(/valid to/i, '2026-12-31');
     fireEvent.change(screen.getByLabelText(/customer/i), { target: { value: 'cu1' } });
     save();
-    expect(await screen.findByText(/Overlapping contract exists/)).toBeInTheDocument();
+    // the server message is raised as a toast (the stub renders none, so assert the call)
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/Overlapping contract exists/)));
     expect(nav.fn).not.toHaveBeenCalledWith(expect.stringMatching(/contracts\/c\d+$/));
   });
 
