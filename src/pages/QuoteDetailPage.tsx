@@ -5,7 +5,7 @@ import { canDownloadQuotePdf, downloadQuotePdf } from '../utils/quotePdfDownload
 import { Modal } from '../components/common/Modal';
 import { crmService } from '../services/crmService';
 import { RecordNotFound } from '../components/common/RecordNotFound';
-import { toast, getErrorMessage, useConfirm, DetailPageTemplate, Button, Card, Badge, Alert, TextField, Textarea, Select, DataTable, IconButton, type DataTableColumn, type BadgeTone, Grid, GridItem, EmptyState } from '@so360/design-system';
+import { toast, getErrorMessage, useConfirm, DetailPageTemplate, Button, Card, Badge, Alert, TextField, Textarea, Select, DataTable, IconButton, Text, type DataTableColumn, type BadgeTone, Grid, GridItem, EmptyState } from '@so360/design-system';
 import { Quote, QuoteLine, QuoteStatus, ProductPickerSelection, Lead } from '../types/crm';
 import { INCOTERMS_2020, INCOTERM_LABELS } from '../utils/incoterms';
 import { useBusinessSettings, useActivity, useShellBridge, useOrganization } from '@so360/shell-context';
@@ -13,8 +13,10 @@ import { useFormatters } from '@so360/formatters';
 import { ProductPickerModal } from '../components/ProductPickerModal';
 import { quoteToDocumentData } from '../utils/quoteToDocumentData';
 import { useCrmFeatureFlag } from '../hooks/useCrmFeatureFlag';
+import { FREIGHT_SHIPPING_METHOD_LABELS } from '../utils/contractModel';
 import { S2S_FLAGS, priceLists } from '../services/coreS2sService';
 import { PriceListSelect } from '../components/PriceListSelect';
+import { RateFromCardModal } from '../components/quotes/RateFromCardModal';
 import { QuotePreviewModal } from '../components/QuotePreviewModal';
 import { quoteLinePreTaxAmount, quoteTotals } from '../utils/quoteLineAmounts';
 import { describeReason } from '../services/salesConfigService';
@@ -44,12 +46,40 @@ function quoteLineColumnHasData(key: string, lines: Array<{ item_id?: string | n
     return true;
 }
 
+const FREIGHT_NUMBER_KEYS = ['pieces', 'weight_kg', 'volume_cbm', 'chargeable_weight_kg'] as const;
+
+/** Freight lane and measure fields round-tripped on save so editing a quote never drops a rated freight line's data. */
+function freightLineFields(l: QuoteLine): Partial<QuoteLine> {
+    if (l.line_kind !== 'freight') return {};
+    return {
+        line_kind: 'freight',
+        charge_type_code: l.charge_type_code,
+        origin_label: l.origin_label,
+        destination_label: l.destination_label,
+        origin_zone_id: l.origin_zone_id,
+        destination_zone_id: l.destination_zone_id,
+        shipping_method: l.shipping_method,
+        pieces: l.pieces,
+        weight_kg: l.weight_kg,
+        volume_cbm: l.volume_cbm,
+        chargeable_weight_kg: l.chargeable_weight_kg,
+        rate_card_id: l.rate_card_id,
+        rating_snapshot: l.rating_snapshot,
+        rated_at: l.rated_at,
+        rate_overridden: l.rate_overridden,
+    };
+}
+
+const freightCell = (value: number | string | null | undefined) =>
+    value == null || value === '' ? <Text tone="muted">—</Text> : <Text>{value}</Text>;
+
 const QuoteDetailPage = () => {
     const [confirm, confirmDialog] = useConfirm();
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const { recordActivity } = useActivity();
     const shell = useShellBridge();
+    const canRateFromCard = (shell?.permissionsLoaded === true) && (shell?.hasPermission?.('quotes.update') ?? false);
     const canCreateQuote = (shell?.permissionsLoaded === true) && (shell?.hasPermission?.('quotes.create') ?? false) && (shell?.effectiveFlagsLoaded !== false) && (shell?.isFeatureEnabled?.('action:crm:quotes:create') ?? true);
     const canApproveQuote = (shell?.permissionsLoaded === true) && (shell?.hasPermission?.('quotes.approve') ?? false) && (shell?.effectiveFlagsLoaded !== false) && (shell?.isFeatureEnabled?.('action:crm:quotes:approve') ?? true);
     const canConvertQuote = (shell?.permissionsLoaded === true) && (shell?.hasPermission?.('quotes.convert') ?? false) && (shell?.effectiveFlagsLoaded !== false) && (shell?.isFeatureEnabled?.('action:crm:quotes:convert') ?? true);
@@ -79,8 +109,10 @@ const QuoteDetailPage = () => {
     const [error, setError] = useState<string | null>(null);
     const [isEditing, setIsEditing] = useState(false);
     const priceListsOn = useCrmFeatureFlag(S2S_FLAGS.PRICE_LISTS);
+    const freightQuotesOn = useCrmFeatureFlag('submodule:crm:freight_quotes');
     const [priceListId, setPriceListId] = useState('');
     const [showPreview, setShowPreview] = useState(false);
+    const [showRateFromCard, setShowRateFromCard] = useState(false);
 
     // Editable fields
     const [title, setTitle] = useState('');
@@ -218,6 +250,7 @@ const QuoteDetailPage = () => {
             setValidUntil(data.valid_until ? data.valid_until.split('T')[0] : '');
             setLines((data.lines || []).map((l: any) => ({
                 ...l,
+                ...Object.fromEntries(FREIGHT_NUMBER_KEYS.map((k) => [k, l[k] == null ? null : Number(l[k])])),
                 quantity: Number(l.quantity) || 0,
                 unit_price: Number(l.unit_price) || 0,
                 discount_percent: Number(l.discount_percent) || 0,
@@ -250,6 +283,7 @@ const QuoteDetailPage = () => {
                     unit_price: l.unit_price,
                     discount_percent: l.discount_percent,
                     tax_rate: l.tax_rate,
+                    ...(freightQuotesOn ? freightLineFields(l) : {}),
                 })),
             });
             setQuote(updatedQuote);
@@ -539,6 +573,7 @@ const QuoteDetailPage = () => {
     const overflowActions = [
         ...secondaryCandidates.slice(2).map(c => ({ label: c.label, onSelect: c.onSelect })),
         ...(canApproveQuote && canApprove ? [{ label: 'Reject', danger: true, onSelect: () => setShowRejectModal(true) }] : []),
+        ...(freightQuotesOn && canRateFromCard && quote.status === 'draft' && !isEditing ? [{ label: 'Rate from card', onSelect: () => setShowRateFromCard(true) }] : []),
         ...(!isEditing ? [{ label: 'Preview Quote', onSelect: () => setShowPreview(true) }] : []),
         ...(!isEditing ? [{ label: 'Print Quote', onSelect: handlePrint }] : []),
     ];
@@ -801,6 +836,33 @@ const QuoteDetailPage = () => {
                                         </div>
                                     ),
                                 },
+                                ...(freightQuotesOn && lines.some((l) => l.line_kind === 'freight') ? [
+                                    {
+                                        key: 'freight_lane',
+                                        header: 'Lane',
+                                        render: ({ line }: QuoteLineRow) => line.line_kind === 'freight' && (line.origin_label || line.destination_label)
+                                            ? <Text data-testid="quote-line-lane">{line.origin_label || '—'} → {line.destination_label || '—'}</Text>
+                                            : <Text tone="muted">—</Text>,
+                                    },
+                                    {
+                                        key: 'freight_mode',
+                                        header: 'Mode',
+                                        render: ({ line }: QuoteLineRow) => line.shipping_method
+                                            ? <Text>{FREIGHT_SHIPPING_METHOD_LABELS[line.shipping_method] ?? line.shipping_method}</Text>
+                                            : <Text tone="muted">—</Text>,
+                                    },
+                                    { key: 'freight_pieces', header: 'Pieces', align: 'right', render: ({ line }: QuoteLineRow) => freightCell(line.pieces) },
+                                    { key: 'freight_weight', header: 'Weight (kg)', align: 'right', render: ({ line }: QuoteLineRow) => freightCell(line.weight_kg) },
+                                    { key: 'freight_volume', header: 'Volume (cbm)', align: 'right', render: ({ line }: QuoteLineRow) => freightCell(line.volume_cbm) },
+                                    { key: 'freight_chargeable', header: 'Chargeable (kg)', align: 'right', render: ({ line }: QuoteLineRow) => freightCell(line.chargeable_weight_kg) },
+                                    {
+                                        key: 'freight_charge_type',
+                                        header: 'Charge type',
+                                        render: ({ line }: QuoteLineRow) => line.charge_type_code
+                                            ? <Badge size="sm" tone="neutral">{line.charge_type_code}</Badge>
+                                            : <Text tone="muted">—</Text>,
+                                    },
+                                ] : []),
                                 {
                                     key: 'stock',
                                     header: 'Stock',
@@ -1044,6 +1106,17 @@ const QuoteDetailPage = () => {
                     />
                 </div>
             </div>
+
+            <RateFromCardModal
+                open={showRateFromCard}
+                quoteId={quote.id}
+                freightLines={lines.filter((l) => l.line_kind === 'freight' && l.id).map((l) => ({
+                    id: l.id as string,
+                    label: `${l.origin_label || '—'} → ${l.destination_label || '—'} · ${l.charge_type_code || l.description}`,
+                }))}
+                onClose={() => setShowRateFromCard(false)}
+                onRated={() => { void fetchQuote(); }}
+            />
 
             <QuotePreviewModal isOpen={showPreview} onClose={() => setShowPreview(false)} document={showPreview ? (buildDocData() as any) : {}} />
 
