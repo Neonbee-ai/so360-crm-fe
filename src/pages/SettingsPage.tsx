@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { crmService, settingsApi } from '../services/crmService';
 import { CRMSettings, SourceTypeOption, LeadScoringRule, ScoreCategory } from '../types/crm';
 import { Save, AlertCircle, Edit2, Archive, Plus, Trash2, Loader2, Zap, Trophy, ShieldCheck, ToggleLeft, ToggleRight, X, Check, RefreshCw } from 'lucide-react';
-import { Banner, toast, SettingsPageTemplate, Button, IconButton, TextField, Select, Card, ColorPicker, Grid, GridItem, Badge } from '@so360/design-system';
+import { Banner, toast, SettingsPageTemplate, Button, IconButton, TextField, Select, Card, ColorPicker, Grid, GridItem, Badge, DataTable } from '@so360/design-system';
 import { StageStatusSelect } from '../components/common/StageStatusSelect';
 import { useShellBridge } from '@so360/shell-context';
 import DealNamingSettingsTab from './components/settings/DealNamingSettingsTab';
@@ -574,24 +574,36 @@ const SettingsPage = ({ onOpenIcps, onOpenDataSettings, onOpenEstimator, onOpenF
                         >
                             Deal stages are managed in the Flow module. To add or change a stage, edit the CRM deal workflow in Flow.
                         </Banner>
-                        <div className="p-6">
-                            <div className="space-y-3">
-                                {settings.deal_stages.map((stage, idx) => (
-                                    <div key={stage.id} data-testid={`crm-deal-stage-row-${stage.id}`} className="flex items-center gap-4 bg-surface-sunken border border-line p-3 rounded-nb shadow-sm">
-                                        <div className="w-8 h-8 rounded-lg bg-surface flex items-center justify-center text-xs font-semibold text-fg-muted">
-                                            {idx + 1}
-                                        </div>
-                                        <div className="flex-1">
-                                            <span className="text-sm font-bold text-fg">{stage.name}</span>
-                                        </div>
-                                        <Badge size="sm" tone={stage.type === 'WON' ? 'success' : stage.type === 'LOST' ? 'warning' : 'info'}>{stage.type === 'WON' ? 'Won' : stage.type === 'LOST' ? 'Lost' : 'Open'}</Badge>
-                                        <span className="w-24 text-right text-xs text-fg-muted" data-testid={`crm-deal-stage-prob-${stage.id}`}>
-                                            {stage.probability == null ? 'Not set' : `${stage.probability}%`}
+                        <DataTable
+                            name="crm-deal-stages-flow"
+                            data-testid="crm-deal-stages-flow-table"
+                            columns={[
+                                { key: 'order', header: '#', widthClassName: 'w-12', render: (r: { idx: number }) => r.idx + 1 },
+                                { key: 'name', header: 'Stage', render: (r: { stage: CRMSettings['deal_stages'][number] }) => r.stage.name },
+                                {
+                                    key: 'type',
+                                    header: 'Type',
+                                    render: (r: { stage: CRMSettings['deal_stages'][number] }) => (
+                                        <Badge size="sm" tone={r.stage.type === 'WON' ? 'success' : r.stage.type === 'LOST' ? 'warning' : 'info'}>
+                                            {r.stage.type === 'WON' ? 'Won' : r.stage.type === 'LOST' ? 'Lost' : 'Open'}
+                                        </Badge>
+                                    ),
+                                },
+                                {
+                                    key: 'probability',
+                                    header: 'Probability',
+                                    align: 'right',
+                                    render: (r: { stage: CRMSettings['deal_stages'][number] }) => (
+                                        <span data-testid={`crm-deal-stage-prob-${r.stage.id}`}>
+                                            {r.stage.probability == null ? 'Not set' : `${r.stage.probability}%`}
                                         </span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
+                                    ),
+                                },
+                            ]}
+                            rows={settings.deal_stages.map((stage, idx) => ({ stage, idx }))}
+                            rowKey={(r) => r.stage.id}
+                            getRowProps={(r) => ({ 'data-testid': `crm-deal-stage-row-${r.stage.id}` })}
+                        />
                     </Card>
                 )}
 
