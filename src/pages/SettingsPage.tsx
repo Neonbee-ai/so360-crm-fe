@@ -15,7 +15,7 @@ import QuoteApprovalSettingsTab from './components/settings/QuoteApprovalSetting
 import TaskReminderSettingsTab from './components/settings/TaskReminderSettingsTab';
 import SalesCommissionSettingsTab from './components/settings/SalesCommissionSettingsTab';
 import LeadTemperatureSettingsCard from './components/settings/LeadTemperatureSettingsCard';
-import { useCrmFeatureFlag, RE_FLAGS } from '../hooks/useCrmFeatureFlag';
+import { useCrmFeatureFlag, useCrmFlagsLoaded, RE_FLAGS } from '../hooks/useCrmFeatureFlag';
 import { DL_CUSTOM_FIELDS_FLAG } from '../components/customFields/DlCustomFieldsPanel';
 
 type SettingsTab = 'pipeline' | 'lead-stages' | 'custom-fields' | 'sources' | 'scoring' | 'deal-naming' | 'assignment' | 'sales-commission' | 'loss-reasons' | 'lead-rating' | 'duplicate-rules' | 'quote-approvals' | 'task-reminders';
@@ -108,6 +108,8 @@ const SettingsPage = ({ onOpenIcps, onOpenDataSettings, onOpenEstimator, onOpenF
     const leadTemperatureEnabled = useCrmFeatureFlag(RE_FLAGS.LEAD_TEMPERATURE);
     // Flag on: deal stages are Flow states, shown read-only (same pattern as Lead stages).
     const dealStagesFromFlow = useCrmFeatureFlag(RE_FLAGS.DEAL_STAGES_FROM_FLOW);
+    // While flags load the flag reads off: never show the editable legacy form then.
+    const flagsLoaded = useCrmFlagsLoaded();
     const [settings, setSettings] = useState<CRMSettings | null>(null);
     const [activeTab, setActiveTab] = useState<SettingsTab>('pipeline');
     const [isLoading, setIsLoading] = useState(true);
@@ -511,7 +513,7 @@ const SettingsPage = ({ onOpenIcps, onOpenDataSettings, onOpenEstimator, onOpenF
         setSettings({ ...settings, lead_sources: newSources });
     };
 
-    if (isLoading || !settings) {
+    if (isLoading || !settings || !flagsLoaded) {
         return (
             <SettingsPageTemplate trail={[]} title="CRM Settings" description="Configure your workspace and custom data points" loading />
         );

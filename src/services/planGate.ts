@@ -60,6 +60,25 @@ export function planFlagOn(flag: string): boolean {
   }
 }
 
+/** True once the Shell flags are loaded (or when there is no Shell to wait for). */
+export function planFlagsLoaded(): boolean {
+  return !reader || reader.loaded;
+}
+
+/**
+ * Resolves once planFlagsLoaded() (polls the live reader, which the app
+ * re-wires on every Shell render) or after `timeoutMs`; on timeout the caller
+ * proceeds fail-closed (planFlagOn false = today's legacy behaviour).
+ */
+export async function whenPlanFlagsLoaded(timeoutMs = 5000, stepMs = 50): Promise<boolean> {
+  const end = Date.now() + timeoutMs;
+  while (!planFlagsLoaded()) {
+    if (Date.now() >= end) return false;
+    await new Promise((r) => setTimeout(r, stepMs));
+  }
+  return true;
+}
+
 /**
  * True unless the loaded Shell says `moduleId` is not enabled for the org.
  * Used for cross-module calls (e.g. Marketing audiences) where the Shell's
