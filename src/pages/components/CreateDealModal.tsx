@@ -200,13 +200,12 @@ const CreateDealModal: React.FC<CreateDealModalProps> = ({ leadId, leadName, com
                 name,
                 company: effectiveCompanyForSubmit,
                 value: parseFloat(value) || 0,
-                // Flow mode: stage ids are state codes, so send the pipeline_stages anchor
-                // (or nothing, and the API places the deal on the initial Flow state).
-                stage_id: (() => {
-                    const picked = settings.find(s => s.name === stage);
-                    if (picked && picked.stage_id !== undefined) return picked.stage_id || undefined;
-                    return picked?.id || stage;
-                })(),
+                // Flow mode: id is the Flow state code. Send the code (stage_id is
+                // required by CreateDealDto); the API maps it to the state, sets
+                // current_flow_state/status and resolves the pipeline_stages anchor.
+                // Sending the anchor UUID instead would create the deal on the
+                // initial state ('new') whatever stage was picked.
+                stage_id: settings.find(s => s.name === stage)?.id || stage,
                 owner_id: ownerId,
                 owner_person_id: ownerPersonId || undefined,
                 start_date: startDate ? new Date(startDate).toISOString() : undefined,
