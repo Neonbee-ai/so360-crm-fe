@@ -75,6 +75,8 @@ const CreateDealModal: React.FC<CreateDealModalProps> = ({ leadId, leadName, com
     const hasUserPickedSalesRep = useRef(false);
     const [users, setUsers] = useState<User[]>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    // Stage options come from getSettings (which waits for flags); no submit before then.
+    const [settingsReady, setSettingsReady] = useState(false);
     const [settings, setSettings] = useState<{ id: string; name: string; stage_id?: string | null }[]>([]);
 
     // Custom fields
@@ -124,10 +126,15 @@ const CreateDealModal: React.FC<CreateDealModalProps> = ({ leadId, leadName, com
 
     useEffect(() => {
         const fetchDependencies = async () => {
-            const [usersData, settingsData] = await Promise.all([
-                crmService.getUsers(),
-                crmService.getSettings()
-            ]);
+            let usersData, settingsData;
+            try {
+                [usersData, settingsData] = await Promise.all([
+                    crmService.getUsers(),
+                    crmService.getSettings()
+                ]);
+            } finally {
+                setSettingsReady(true);
+            }
             setUsers(usersData);
             if (usersData.length > 0) setOwnerId(usersData[0].id);
             setSettings(settingsData.deal_stages);
@@ -328,7 +335,7 @@ const CreateDealModal: React.FC<CreateDealModalProps> = ({ leadId, leadName, com
                     <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
                         Cancel
                     </Button>
-                    <Button type="submit" form="create-deal-form" variant="primary" disabled={isSubmitting}>
+                    <Button type="submit" form="create-deal-form" variant="primary" disabled={isSubmitting || !settingsReady}>
                         {isSubmitting && <Loader2 size={12} className="animate-spin" />}
                         Create Deal
                     </Button>

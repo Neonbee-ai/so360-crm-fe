@@ -64,3 +64,14 @@ describe('updateSettings with the flag on', () => {
     expect(stageCalls).toHaveLength(0);
   });
 });
+
+describe('getSettings while Shell flags are loading', () => {
+  it('Given flags load 100ms after the call and the flag is on / When settings load / Then the Flow route is used, never the legacy pipeline-stages UUIDs', async () => {
+    flagReader(true, false);
+    fetchMock.mockImplementation((u: any) => ok(String(u).includes('/settings/deal-stages') ? FLOW_STAGES : []));
+    setTimeout(() => flagReader(true, true), 100);
+    const s = await crmService.getSettings();
+    expect(urls().some(u => u.includes('/settings/pipeline-stages'))).toBe(false);
+    expect(s.deal_stages.map(d => d.id)).toEqual(['new', 'won']);
+  });
+});
