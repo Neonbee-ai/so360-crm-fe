@@ -27,6 +27,9 @@ export const PLAN_FLAGS = {
   MARKETING_AUDIENCES: 'submodule:marketing:audiences',
 } as const;
 
+/** Deal pipeline stages come from the Flow module (Settings -> Pipeline is read-only). */
+export const DEAL_STAGES_FROM_FLOW_FLAG = 'submodule:crm:deal_stages_from_flow';
+
 let reader: PlanFeatureReader | null = null;
 
 export function setPlanFeatureReader(next: PlanFeatureReader | null): void {
@@ -40,6 +43,20 @@ export function planAllows(flag: string): boolean {
     return reader.isFeatureEnabled(flag) !== false;
   } catch {
     return true;
+  }
+}
+
+/**
+ * Fail-CLOSED counterpart of planAllows: true only once the Shell flags are
+ * loaded and `flag` is explicitly on. Use for opt-in behaviour (a new route)
+ * where "unknown" must mean "today's behaviour".
+ */
+export function planFlagOn(flag: string): boolean {
+  if (!reader || !reader.loaded || typeof reader.isFeatureEnabled !== 'function') return false;
+  try {
+    return reader.isFeatureEnabled(flag) === true;
+  } catch {
+    return false;
   }
 }
 

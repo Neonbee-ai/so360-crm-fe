@@ -5,7 +5,8 @@ import { stageKind } from '../services/salesConfigService';
  * (Pulse beaea97b). The persisted deal (status + stage_id) is the source;
  * both screens resolve their label / allowed move from it the same way.
  */
-export type StageLike = { id: string; name: string; type?: string };
+/** `stage_id` is the pipeline_stages anchor of a Flow state (Flow mode: `id` is the state code). */
+export type StageLike = { id: string; name: string; type?: string; stage_id?: string | null };
 export type DealStageRef = {
     status?: string | null;
     stage_id?: string | null;
@@ -25,6 +26,8 @@ export function closedKind(status: string | null | undefined): 'won' | 'lost' | 
  */
 export function resolveDealStage<S extends StageLike>(deal: DealStageRef | null | undefined, stages: S[]): S | undefined {
     if (!deal) return undefined;
+    // Flow mode: stages are Flow states keyed by code, with an optional stage_id anchor.
+    if (stages.some(s => s.stage_id !== undefined)) return resolveFlowDealStage(deal, stages);
     const byStageId = deal.stage_id ? stages.find(s => s.id === deal.stage_id) : undefined;
     const closed = closedKind(deal.status);
     if (closed) {
@@ -33,6 +36,24 @@ export function resolveDealStage<S extends StageLike>(deal: DealStageRef | null 
     }
     if (byStageId) return byStageId;
     return deal.current_flow_state ? stages.find(s => s.id === deal.current_flow_state) : undefined;
+}
+
+/**
+ * Flow mode. The state code in current_flow_state is authoritative for open
+ * deals; a closed deal resolves to a state of its own outcome (code first,
+ * else the first such state). The stage_id anchor is only a fallback, because
+ * several states may share one anchor row.
+ */
+function resolveFlowDealStage<S extends StageLike>(deal: DealStageRef, stages: S[]): S | undefined {
+    const byCode = deal.current_flow_state ? stages.find(s => s.id === deal.current_flow_state) : undefined;
+    const closed = closedKind(deal.status);
+    if (closed) {
+        if (byCode && stageKind(byCode) === closed) return byCode;
+        return stages.find(s => stageKind(s) === closed) ?? byCode;
+    }
+    if (byCode && stageKind(byCode) === 'open') return byCode;
+    const byAnchor = deal.stage_id ? stages.find(s => s.stage_id === deal.stage_id && stageKind(s) === 'open') : undefined;
+    return byAnchor ?? byCode;
 }
 
 export type StageMovePlan =
