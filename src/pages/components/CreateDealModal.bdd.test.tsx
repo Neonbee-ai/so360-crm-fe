@@ -529,10 +529,10 @@ describe('CreateDealModal', () => {
       let release!: (v: any) => void;
       mockGetSettings.mockReturnValue(new Promise((r) => { release = r; }));
       render(<CreateDealModal {...defaultProps} />);
-      const submit = screen.getByRole('button', { name: /create/i });
+      const submit = screen.getByRole('button', { name: /create deal/i });
       expect(submit).toBeDisabled();
       release({ deal_stages: [{ id: 'new', name: 'New' }], deal_custom_fields: [], deal_naming: { enabled: false } });
-      await waitFor(() => expect(screen.getByRole('button', { name: /create/i })).not.toBeDisabled());
+      await waitFor(() => expect(screen.getByRole('button', { name: /create deal/i })).not.toBeDisabled());
     });
   });
 });
