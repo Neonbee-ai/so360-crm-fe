@@ -88,6 +88,25 @@ const ContractDetailPage: React.FC = () => {
         }
     };
 
+    const onCancelContract = async () => {
+        if (!contract) return;
+        setBusy(true);
+        try {
+            await contractService.cancel(contract.id);
+            toast.success('Contract cancelled');
+            await load();
+        } catch (e) {
+            toast.error(describeApiError(e, 'Could not cancel this contract'));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const openTerminate = () => {
+        setEffectiveDate((d) => d || new Date().toISOString().slice(0, 10));
+        setTerminating(true);
+    };
+
     const onRefreshSignature = async () => {
         if (!contract) return;
         setBusy(true);
@@ -146,8 +165,10 @@ const ContractDetailPage: React.FC = () => {
         ...(canUpdate && contract.status === 'draft' ? [{ label: 'Edit contract', onSelect: () => navigate(`${LIST}/${contract.id}/edit`) }] : []),
         ...(canActivate && (contract.status === 'draft' || contract.status === 'pending_signature')
             ? [{ label: 'Mark signed offline', onSelect: () => setMarkingOffline(true) }] : []),
+        ...(canUpdate && (contract.status === 'draft' || contract.status === 'pending_signature' || contract.status === 'signed')
+            ? [{ label: 'Cancel contract', danger: true, onSelect: () => void onCancelContract() }] : []),
         ...(canTerminate && contract.status === 'active'
-            ? [{ label: 'Terminate contract', danger: true, onSelect: () => setTerminating(true) }] : []),
+            ? [{ label: 'Terminate contract', danger: true, onSelect: openTerminate }] : []),
     ];
 
     return (

@@ -60,6 +60,8 @@ export const contractService = {
         unwrapOne<CrmContract>(await crmApiClient.post<unknown>('/contracts', input)),
     update: async (id: string, input: Partial<CrmContractInput>): Promise<CrmContract> =>
         unwrapOne<CrmContract>(await crmApiClient.patch<unknown>(`/contracts/${id}`, input)),
+    cancel: async (id: string, body: { reason?: string } = {}): Promise<CrmContract> =>
+        unwrapOne<CrmContract>(await crmApiClient.post<unknown>(`/contracts/${id}/cancel`, body)),
     terminate: async (id: string, body: { reason: string; effective_date: string }): Promise<CrmContract> =>
         unwrapOne<CrmContract>(await crmApiClient.post<unknown>(`/contracts/${id}/terminate`, body)),
     listSignTemplates: async (): Promise<SignTemplateOption[]> =>
