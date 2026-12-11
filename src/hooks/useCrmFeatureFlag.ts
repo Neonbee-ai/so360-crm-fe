@@ -34,3 +34,9 @@ export function useCrmFeatureFlag(key: string): boolean {
     const shell = useShellBridge() as any;
     return (shell?.effectiveFlagsLoaded !== false) && (shell?.isFeatureEnabled?.(key) ?? false);
 }
+
+/** True once the shell's effective flags are loaded (same source as useCrmFeatureFlag). */
+export function useCrmFlagsLoaded(): boolean {
+    const shell = useShellBridge() as any;
+    return shell?.effectiveFlagsLoaded !== false;
+}
