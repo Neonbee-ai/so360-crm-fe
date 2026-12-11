@@ -88,7 +88,7 @@ describe('Given the user lacks quotes.update', () => {
 });
 
 describe('Given a quote that is no longer a draft', () => {
-  it.each(['approved', 'sent', 'accepted', 'rejected', 'expired'])('When the quote is %s Then Rate from card is not offered', async (status) => {
+  it.each(['pending_approval', 'approved', 'rejected', 'converted', 'expired'])('When the quote is %s Then Rate from card is not offered', async (status) => {
     mockGetQuoteById.mockResolvedValue(quote(status));
     await load();
     expect(rateAction()).toHaveLength(0);

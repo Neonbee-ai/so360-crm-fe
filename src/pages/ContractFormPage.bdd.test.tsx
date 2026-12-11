@@ -100,7 +100,7 @@ describe('Given the create form', () => {
   it('When the currency is not a 3-letter ISO code Then the currency message shows', async () => {
     renderPage();
     await screen.findByLabelText(/title/i);
-    type(/currency/i, 'DIRHAM');
+    type(/currency/i, 'DI'); // the field caps input at 3 letters
     save();
     expect(await screen.findByText(/3-letter ISO code/i)).toBeInTheDocument();
   });
@@ -119,7 +119,7 @@ describe('Given the create form', () => {
   });
 
   it('When the BE rejects the create Then the server message shows and the user stays on the form', async () => {
-    api.post.mockRejectedValue(new Error('Overlapping contract exists'));
+    api.post.mockRejectedValue(Object.assign(new Error('Overlapping contract exists'), { status: 409 }));
     renderPage();
     await screen.findByLabelText(/title/i);
     type(/title/i, 'Gulf Ocean Annual');

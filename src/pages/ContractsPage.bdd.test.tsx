@@ -86,6 +86,7 @@ describe('Given contracts exist', () => {
   it('When the customer filter is set to Acme Then the list is re-requested with that customer id', async () => {
     renderPage();
     await screen.findByText('CON-0001');
+    fireEvent.click(screen.getByTestId('filters-button'));
     const cust = screen.getByLabelText(/customer/i);
     fireEvent.change(cust, { target: { value: 'cu1' } });
     await waitFor(() => expect(svc.list).toHaveBeenLastCalledWith(expect.objectContaining({ customer_id: 'cu1' })));

@@ -455,6 +455,16 @@ export const Combobox = ({ label, hint, error, name, id, value, options = [], on
 };
 export const FormSection = ({ title, description, children, 'data-testid': testId }: any) =>
   React.createElement('fieldset', { 'data-testid': testId }, title ? React.createElement('legend', null, title) : null, description ? React.createElement('p', null, description) : null, children);
+/** DescriptionList stand-in: label/value rows, skipping items flagged `hidden`. */
+export const DescriptionList = ({ items = [], 'data-testid': testId }: any) =>
+  React.createElement('dl', { 'data-testid': testId },
+    items.filter((i: any) => !i.hidden).map((i: any) =>
+      React.createElement('div', { key: i.label }, React.createElement('dt', null, i.label), React.createElement('dd', null, i.value ?? '-'))));
+/** Timeline stand-in: one entry per item (title, body, time), or the emptyState when there are none. */
+export const Timeline = ({ items = [], emptyState, 'data-testid': testId }: any) =>
+  items.length === 0 ? (emptyState ?? null)
+    : React.createElement('ol', { 'data-testid': testId },
+      items.map((i: any) => React.createElement('li', { key: i.id }, React.createElement('span', null, i.title), i.body ? React.createElement('p', null, i.body) : null, i.time ? React.createElement('time', { dateTime: i.dateTime }, i.time) : null)));
 /** Comb Text stand-in: renders its children in a span (or `as`), keeping className / data-testid. */
 export const Text = ({ children, className, as, 'data-testid': testId }: any) =>
   React.createElement(as || 'span', { className, 'data-testid': testId }, children);

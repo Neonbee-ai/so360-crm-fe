@@ -72,7 +72,8 @@ describe('Given a quote with a freight line', () => {
       await screen.findByText('Freight Quote');
       expect(await screen.findByText(/Jebel Ali/)).toBeInTheDocument();
       expect(screen.getByText(/Hamburg/)).toBeInTheDocument();
-      expect(screen.getByText(/OCEAN_FREIGHT|ocean freight/i, { selector: 'td *, td' })).toBeInTheDocument();
+      // the line description and the charge type code both match
+      expect(screen.getAllByText(/OCEAN_FREIGHT|ocean freight/i, { selector: 'td *, td' }).length).toBeGreaterThan(0);
       expect(screen.getByText('3400')).toBeInTheDocument();
     });
   });
