@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-    Badge, Button, Card, DatePicker, DescriptionList, DetailPageTemplate, EmptyState, Modal, Stack, Text, Textarea, Timeline, toast,
+    Badge, Button, Card, ConfirmDialog, DatePicker, DescriptionList, DetailPageTemplate, EmptyState, Modal, Stack, Text, Textarea, Timeline, toast,
 } from '@so360/design-system';
 import { useBusinessSettings, useShellBridge } from '@so360/shell-context';
 import { useFormatters } from '@so360/formatters';
@@ -39,6 +39,7 @@ const ContractDetailPage: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    const [confirmingCancel, setConfirmingCancel] = useState(false);
     const [terminating, setTerminating] = useState(false);
     const [reason, setReason] = useState('');
     const [effectiveDate, setEffectiveDate] = useState('');
@@ -93,6 +94,7 @@ const ContractDetailPage: React.FC = () => {
         setBusy(true);
         try {
             await contractService.cancel(contract.id);
+            setConfirmingCancel(false);
             toast.success('Contract cancelled');
             await load();
         } catch (e) {
@@ -166,7 +168,7 @@ const ContractDetailPage: React.FC = () => {
         ...(canActivate && (contract.status === 'draft' || contract.status === 'pending_signature')
             ? [{ label: 'Mark signed offline', onSelect: () => setMarkingOffline(true) }] : []),
         ...(canUpdate && (contract.status === 'draft' || contract.status === 'pending_signature' || contract.status === 'signed')
-            ? [{ label: 'Cancel contract', danger: true, onSelect: () => void onCancelContract() }] : []),
+            ? [{ label: 'Cancel contract', danger: true, onSelect: () => setConfirmingCancel(true) }] : []),
         ...(canTerminate && contract.status === 'active'
             ? [{ label: 'Terminate contract', danger: true, onSelect: openTerminate }] : []),
     ];
@@ -278,6 +280,16 @@ const ContractDetailPage: React.FC = () => {
                 contract={contract}
                 onClose={() => setMarkingOffline(false)}
                 onActivated={() => { setMarkingOffline(false); toast.success('Contract activated'); void load(); }}
+            />
+            <ConfirmDialog
+                open={confirmingCancel}
+                title="Cancel this contract?"
+                message="The contract will be marked as cancelled and can no longer be signed or activated. This cannot be undone."
+                confirmLabel="Yes, cancel contract"
+                cancelLabel="Keep contract"
+                intent="danger"
+                onConfirm={() => void onCancelContract()}
+                onCancel={() => setConfirmingCancel(false)}
             />
             <Modal
                 open={terminating}

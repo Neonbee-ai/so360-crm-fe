@@ -143,12 +143,21 @@ describe('Given a draft contract', () => {
     expect(screen.queryByRole('button', { name: /^activate/i })).toBeNull();
   });
 
-  it('When the user cancels it Then POST /contracts/c1/cancel is sent', async () => {
+  it('When the user chooses Cancel contract Then nothing is sent until they confirm', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: /^cancel contract/i }));
-    const confirm = screen.queryByRole('button', { name: /^(confirm|cancel contract)$/i });
-    if (confirm) fireEvent.click(confirm);
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(api.post).not.toHaveBeenCalledWith('/contracts/c1/cancel', expect.anything());
+    fireEvent.click(screen.getByRole('button', { name: /^yes, cancel contract/i }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/contracts/c1/cancel', expect.anything()));
+  });
+
+  it('When the user keeps the contract in the confirmation Then POST /contracts/c1/cancel is never sent', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: /^cancel contract/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /^keep contract/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.post).not.toHaveBeenCalledWith('/contracts/c1/cancel', expect.anything());
   });
 
   it('When the contract is a draft Then Terminate is not offered', async () => {
