@@ -4,7 +4,7 @@ import { createRequestCache } from './requestCache';
 import { notifyQuotaExceeded } from './quotaExceeded';
 import { plainErrorText } from '../utils/apiErrorMessage';
 import { isUuid } from '../utils/fieldPresentation';
-import { planAllows, planFlagOn, whenPlanFlagsLoaded, PLAN_FLAGS, DEAL_STAGES_FROM_FLOW_FLAG } from './planGate';
+import { planAllows, planFlagOn, planFlagsLoaded, whenPlanFlagsLoaded, PLAN_FLAGS, DEAL_STAGES_FROM_FLOW_FLAG } from './planGate';
 import type { ProjectTemplateOption } from '../utils/dealProductPlan';
 
 // Lead/Deal detail pages and the dashboard each fetch CRM settings (8 parallel
@@ -2190,7 +2190,9 @@ export const crmService = {
     getSettings: async (): Promise<CRMSettings> => {
       // Wait for the Shell flags so the stage source (Flow codes vs legacy
       // pipeline_stages ids) is decided from loaded flags, not a load race.
-      await whenPlanFlagsLoaded();
+      // Only yield when flags are still loading: an unconditional await would
+      // reorder this call behind sibling requests (e.g. getPipeline fallback).
+      if (!planFlagsLoaded()) await whenPlanFlagsLoaded();
       const flowStages = planFlagOn(DEAL_STAGES_FROM_FLOW_FLAG);
       return orgStaticCache.run(`settings|${apiClient.getOrgId()}|${flowStages ? 'flow' : 'legacy'}`, async () => {
         try {
