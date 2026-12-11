@@ -4,7 +4,7 @@ import { createRequestCache } from './requestCache';
 import { notifyQuotaExceeded } from './quotaExceeded';
 import { plainErrorText } from '../utils/apiErrorMessage';
 import { isUuid } from '../utils/fieldPresentation';
-import { planAllows, PLAN_FLAGS } from './planGate';
+import { planAllows, planFlagOn, PLAN_FLAGS, DEAL_STAGES_FROM_FLOW_FLAG } from './planGate';
 import type { ProjectTemplateOption } from '../utils/dealProductPlan';
 
 // Lead/Deal detail pages and the dashboard each fetch CRM settings (8 parallel
@@ -2073,7 +2073,7 @@ export const crmService = {
                         id: stage.id,
                         name: stage.name,
                         order: 0,
-                        deals: allDeals.filter(d => d.stage_id === stage.id || d.stage === stage.name)
+                        deals: allDeals.filter(d => d.stage_id === stage.id || d.stage === stage.name || (d as any).current_flow_state === stage.id)
                     }))
                 };
             } catch (fallbackError) {
@@ -2188,10 +2188,12 @@ export const crmService = {
 
     // Settings
     getSettings: async (): Promise<CRMSettings> => {
-      return orgStaticCache.run(`settings|${apiClient.getOrgId()}`, async () => {
+      const flowStages = planFlagOn(DEAL_STAGES_FROM_FLOW_FLAG);
+      return orgStaticCache.run(`settings|${apiClient.getOrgId()}|${flowStages ? 'flow' : 'legacy'}`, async () => {
         try {
             const [stagesResult, leadStagesResult, leadFieldsResult, dealFieldsResult, partnerFieldsResult, sourceTypesResult, scoringRulesResult, scoreCategoriesResult, dealNamingResult] = await Promise.allSettled([
-                apiClient.get<any[]>('/settings/pipeline-stages'),
+                // Flag on: Flow states (id = state code, never a pipeline_stages UUID).
+                apiClient.get<any[]>(flowStages ? '/settings/deal-stages' : '/settings/pipeline-stages'),
                 apiClient.get<any[]>('/settings/lead-stages'),
                 apiClient.get<any[]>('/settings/custom-fields?entity_type=LEAD'),
                 apiClient.get<any[]>('/settings/custom-fields?entity_type=DEAL'),
@@ -2222,6 +2224,7 @@ export const crmService = {
                     id: s.id,
                     name: s.name,
                     probability: s.probability ?? null,
+                    ...(flowStages ? { stage_id: s.stage_id ?? null, color: s.color } : {}),
                     type: s.type || (['Won', 'Closed Won'].includes(s.name) ? 'WON' : ['Lost', 'Closed Lost'].includes(s.name) ? 'LOST' : 'OPEN')
                 })),
                 lead_stages: leadStages.map(s => ({ id: s.id, name: s.name })),
@@ -2279,8 +2282,8 @@ export const crmService = {
         // written here — they are owned by the Flow module and surfaced read-only.
         const failures: string[] = [];
 
-        // 1. Pipeline (Deal) Stages
-        try {
+        // 1. Pipeline (Deal) Stages — owned by Flow when the flag is on: no writes.
+        if (!planFlagOn(DEAL_STAGES_FROM_FLOW_FLAG)) try {
             const currentStages = await apiClient.get<any[]>('/settings/pipeline-stages');
             const newStages = settings.deal_stages;
 

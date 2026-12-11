@@ -106,6 +106,8 @@ const SettingsPage = ({ onOpenIcps, onOpenDataSettings, onOpenEstimator, onOpenF
     const unitAllocationEnabled = useCrmFeatureFlag(RE_FLAGS.UNIT_ALLOCATION);
     const salesSettingsEnabled = commissionsEnabled || unitAllocationEnabled;
     const leadTemperatureEnabled = useCrmFeatureFlag(RE_FLAGS.LEAD_TEMPERATURE);
+    // Flag on: deal stages are Flow states, shown read-only (same pattern as Lead stages).
+    const dealStagesFromFlow = useCrmFeatureFlag(RE_FLAGS.DEAL_STAGES_FROM_FLOW);
     const [settings, setSettings] = useState<CRMSettings | null>(null);
     const [activeTab, setActiveTab] = useState<SettingsTab>('pipeline');
     const [isLoading, setIsLoading] = useState(true);
@@ -563,7 +565,37 @@ const SettingsPage = ({ onOpenIcps, onOpenDataSettings, onOpenEstimator, onOpenF
             onSectionChange={(id) => setActiveTab(id as SettingsTab)}
         >
             <div className="flex flex-col gap-nb-4">
-                {activeTab === 'pipeline' && (
+                {activeTab === 'pipeline' && dealStagesFromFlow && (
+                    <Card title="Deal Pipeline Stages" padding="none">
+                        <Banner
+                            variant="info"
+                            data-testid="crm-deal-stages-flow-banner"
+                            action={onOpenFlow ? { label: 'Open in Flow', onClick: onOpenFlow } : undefined}
+                        >
+                            Deal stages are managed in the Flow module. To add or change a stage, edit the CRM deal workflow in Flow.
+                        </Banner>
+                        <div className="p-6">
+                            <div className="space-y-3">
+                                {settings.deal_stages.map((stage, idx) => (
+                                    <div key={stage.id} data-testid={`crm-deal-stage-row-${stage.id}`} className="flex items-center gap-4 bg-surface-sunken border border-line p-3 rounded-nb shadow-sm">
+                                        <div className="w-8 h-8 rounded-lg bg-surface flex items-center justify-center text-xs font-semibold text-fg-muted">
+                                            {idx + 1}
+                                        </div>
+                                        <div className="flex-1">
+                                            <span className="text-sm font-bold text-fg">{stage.name}</span>
+                                        </div>
+                                        <Badge size="sm" tone={stage.type === 'WON' ? 'success' : stage.type === 'LOST' ? 'warning' : 'info'}>{stage.type === 'WON' ? 'Won' : stage.type === 'LOST' ? 'Lost' : 'Open'}</Badge>
+                                        <span className="w-24 text-right text-xs text-fg-muted" data-testid={`crm-deal-stage-prob-${stage.id}`}>
+                                            {stage.probability == null ? 'Not set' : `${stage.probability}%`}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </Card>
+                )}
+
+                {activeTab === 'pipeline' && !dealStagesFromFlow && (
                     <Card title="Deal Pipeline Stages" padding="none" actions={(
                         <Button variant="secondary" onClick={addStage}><Plus size={16} aria-hidden="true" /> Add stage</Button>
                     )}>

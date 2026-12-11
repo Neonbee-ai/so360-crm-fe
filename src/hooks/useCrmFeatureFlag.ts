@@ -21,6 +21,8 @@ export const RE_FLAGS = {
     DATA_EXPORT: 'action:crm:data_export',
     /** Dashboard KPI drill-down: calculation-basis banner + stage probability on the board (Pulse ee6837f2). */
     KPI_DRILLDOWN_BASIS: 'submodule:crm:kpi_drilldown_basis',
+    /** Deal pipeline stages are Flow states (module:crm:deal); Settings -> Pipeline is read-only. */
+    DEAL_STAGES_FROM_FLOW: 'submodule:crm:deal_stages_from_flow',
 } as const;
 
 /**

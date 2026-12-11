@@ -305,7 +305,7 @@ export const DEFAULT_DEAL_NAMING_CONFIG: DealNamingConfig = {
 };
 
 export interface CRMSettings {
-    deal_stages: { id: string; name: string; type: 'OPEN' | 'WON' | 'LOST'; /** Win probability 0-100, null = not set. */ probability?: number | null }[];
+    deal_stages: { id: string; name: string; type: 'OPEN' | 'WON' | 'LOST'; /** Win probability 0-100, null = not set. */ probability?: number | null; /** pipeline_stages anchor row for a Flow state (Flow mode only; null = none). */ stage_id?: string | null; color?: string }[];
     lead_stages: { id: string; name: string }[];
     default_owner_id: string;
     lead_sources: { id: string; name: string; archived: boolean }[];

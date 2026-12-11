@@ -75,7 +75,7 @@ const CreateDealModal: React.FC<CreateDealModalProps> = ({ leadId, leadName, com
     const hasUserPickedSalesRep = useRef(false);
     const [users, setUsers] = useState<User[]>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [settings, setSettings] = useState<{ id: string; name: string }[]>([]);
+    const [settings, setSettings] = useState<{ id: string; name: string; stage_id?: string | null }[]>([]);
 
     // Custom fields
     const [customFieldDefs, setCustomFieldDefs] = useState<any[]>([]);
@@ -200,7 +200,13 @@ const CreateDealModal: React.FC<CreateDealModalProps> = ({ leadId, leadName, com
                 name,
                 company: effectiveCompanyForSubmit,
                 value: parseFloat(value) || 0,
-                stage_id: settings.find(s => s.name === stage)?.id || stage,
+                // Flow mode: stage ids are state codes, so send the pipeline_stages anchor
+                // (or nothing, and the API places the deal on the initial Flow state).
+                stage_id: (() => {
+                    const picked = settings.find(s => s.name === stage);
+                    if (picked && picked.stage_id !== undefined) return picked.stage_id || undefined;
+                    return picked?.id || stage;
+                })(),
                 owner_id: ownerId,
                 owner_person_id: ownerPersonId || undefined,
                 start_date: startDate ? new Date(startDate).toISOString() : undefined,

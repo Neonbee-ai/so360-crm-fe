@@ -93,7 +93,7 @@ const DealDetailPage = () => {
     const [tasks, setTasks] = useState<Task[]>([]);
     const [customFieldDefs, setCustomFieldDefs] = useState<CustomFieldDefinition[]>([]);
     const [allUsers, setAllUsers] = useState<User[]>([]);
-    const [dealStages, setDealStages] = useState<{ id: string, name: string, type?: string }[]>([]);
+    const [dealStages, setDealStages] = useState<{ id: string, name: string, type?: string, stage_id?: string | null }[]>([]);
 
     const [activeTab, setActiveTab] = useState<TabType>('activity');
     const [isLoading, setIsLoading] = useState(true);
@@ -386,7 +386,10 @@ const DealDetailPage = () => {
         stageInFlight.current = true;
         try {
             await crmService.updateDealStage(deal.id, newStageId, reason);
-            setDeal(prev => prev ? { ...prev, stage: newStage as Deal['stage'], stage_id: newStageId, current_flow_state: newStageId } : null);
+            // Flow mode: newStageId is a state code; keep stage_id as the anchor (or unchanged).
+            const moved = dealStages.find(s => s.id === newStageId) as { stage_id?: string | null } | undefined;
+            const anchored = moved !== undefined && moved.stage_id !== undefined;
+            setDeal(prev => prev ? { ...prev, stage: newStage as Deal['stage'], stage_id: anchored ? (moved?.stage_id ?? prev.stage_id) : newStageId, current_flow_state: newStageId } : null);
             toast.success('Deal stage updated');
             recordActivity({ eventType: 'deal.stage_changed', eventCategory: 'crm', description: `Deal "${deal.name}" moved to ${newStage}`, resourceType: 'deal', resourceId: deal.id }).catch(() => {});
         } catch (error: any) {
