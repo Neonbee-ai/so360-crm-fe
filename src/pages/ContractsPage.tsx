@@ -154,6 +154,7 @@ const ContractsPage: React.FC = () => {
 
     return (
         <ListPageTemplate
+            trail={[]}
             loading={loading && rows.length === 0}
             loadingColumns={6}
             title="Contracts"

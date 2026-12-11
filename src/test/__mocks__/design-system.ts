@@ -446,6 +446,18 @@ export const GridItem = passthrough('grid-item');
 export const Grid: any = passthrough('grid');
 Grid.Item = GridItem;
 export const Stack = passthrough('stack');
+/** Combobox stand-in: a labelled text input; typing a value selects it (matching option when listed). */
+export const Combobox = ({ label, hint, error, name, id, value, options = [], onChange, 'data-testid': testId }: any) => {
+  const fid = label ? `f-${name}` : id;
+  return React.createElement(FieldWrap, { id: fid, label, hint, error },
+    React.createElement('input', { id: fid, name, 'data-testid': testId, 'aria-invalid': error ? true : undefined, value: value ?? '',
+      onChange: (e: any) => { const v = e.target.value; onChange?.(v || null, v ? (options.find((o: any) => o.value === v) ?? { value: v, label: v }) : null); } }));
+};
+export const FormSection = ({ title, description, children, 'data-testid': testId }: any) =>
+  React.createElement('fieldset', { 'data-testid': testId }, title ? React.createElement('legend', null, title) : null, description ? React.createElement('p', null, description) : null, children);
+/** Comb Text stand-in: renders its children in a span (or `as`), keeping className / data-testid. */
+export const Text = ({ children, className, as, 'data-testid': testId }: any) =>
+  React.createElement(as || 'span', { className, 'data-testid': testId }, children);
 export const Cluster = passthrough('cluster');
 export const Region = ({ title, description, actions, children, 'data-testid': testId }: any) =>
   React.createElement('section', { 'data-testid': testId ?? 'region' },

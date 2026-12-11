@@ -90,7 +90,8 @@ describe('RateFromCardModal', () => {
       renderModal();
       submit();
       expect(rateFromCard).not.toHaveBeenCalled();
-      expect(screen.getByText('Enter a weight or a volume')).toBeTruthy();
+      // the message sits on both the weight and the volume field
+      expect(screen.getAllByText('Enter a weight or a volume').length).toBeGreaterThan(0);
     });
 
     it('When only weight is missing Then nothing is sent', () => {

@@ -99,10 +99,10 @@ describe('contractService signature methods', () => {
     await expect(contractService.activate('c1')).rejects.toMatchObject({ status: 409 });
   });
 
-  it('Given a signed copy When evidence is uploaded Then it is stored on the deal and the document id is returned', async () => {
+  it('Given a signed copy and a contract with a deal When evidence is uploaded Then it is stored on the deal and the document id is returned', async () => {
     documents.upload.mockResolvedValue({ id: 'doc-9' });
     const file = new File(['x'], 'signed.pdf', { type: 'application/pdf' });
-    expect(await contractService.uploadEvidence('deal-1', file)).toBe('doc-9');
+    expect(await contractService.uploadEvidence({ contractId: 'c1', dealId: 'deal-1' }, file)).toBe('doc-9');
     expect(documents.upload).toHaveBeenCalledWith(file, { deal_id: 'deal-1' });
   });
 
