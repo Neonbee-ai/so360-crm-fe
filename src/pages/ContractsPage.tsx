@@ -24,7 +24,7 @@ const ContractsPage: React.FC = () => {
     const { settings } = useBusinessSettings();
     const formatters = useFormatters({
         currency: settings?.base_currency || 'XXX',
-        locale: settings?.document_language || 'en-US',
+        locale: settings?.document_language,
         timezone: settings?.timezone || 'UTC',
     });
 

@@ -32,7 +32,7 @@ vi.mock('@so360/shell-context', async (importActual) => ({
   }),
 }));
 vi.mock('@so360/formatters', () => ({
-  useFormatters: () => ({ formatCurrency: (v: number) => `AED ${v}`, formatDate: (d: string) => d }),
+  useFormatters: () => ({ formatCurrency: (v: number) => `AED ${v}`, formatDate: (d: string) => d, formatNumber: (n: number) => String(n) }),
 }));
 
 import ContractDetailPage from './ContractDetailPage';

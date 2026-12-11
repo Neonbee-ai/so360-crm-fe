@@ -30,7 +30,7 @@ const ContractDetailPage: React.FC = () => {
     const { settings } = useBusinessSettings();
     const formatters = useFormatters({
         currency: settings?.base_currency || 'XXX',
-        locale: settings?.document_language || 'en-US',
+        locale: settings?.document_language,
         timezone: settings?.timezone || 'UTC',
     });
 
@@ -132,7 +132,7 @@ const ContractDetailPage: React.FC = () => {
     }
 
     const meta = CONTRACT_STATUS_META[contract.status];
-    const formatNumber = (n: number) => new Intl.NumberFormat(settings?.document_language || 'en-US').format(n);
+    const formatNumber = (n: number) => formatters.formatNumber(n);
     const events = contract.events ?? [];
 
     const primaryAction = canUpdate && contract.status === 'draft'
