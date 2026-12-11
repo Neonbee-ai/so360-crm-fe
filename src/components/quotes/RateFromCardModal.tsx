@@ -154,29 +154,29 @@ export const RateFromCardModal: React.FC<Props> = ({ open, quoteId, freightLines
                                 error={need(form.destinationLabel, 'Destination is required')}
                                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('destinationLabel', e.target.value)} />
                         </GridItem>
-                        <GridItem span={{ md: 2, lg: 2 }}>
+                        <GridItem span={{ md: 4, lg: 4 }}>
                             <TextField label="Origin country" name="rate-origin-country" required hint="ISO code, e.g. AE" value={form.originCountry}
                                 error={need(form.originCountry, 'Required')}
                                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('originCountry', e.target.value.toUpperCase())} />
                         </GridItem>
-                        <GridItem span={{ md: 3, lg: 2 }}>
+                        <GridItem span={{ md: 4, lg: 4 }}>
                             <TextField label="Origin city" name="rate-origin-city" value={form.originCity}
                                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('originCity', e.target.value)} />
                         </GridItem>
-                        <GridItem span={{ md: 3, lg: 2 }}>
+                        <GridItem span={{ md: 4, lg: 4 }}>
                             <TextField label="Origin postcode" name="rate-origin-postal" value={form.originPostal}
                                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('originPostal', e.target.value)} />
                         </GridItem>
-                        <GridItem span={{ md: 2, lg: 2 }}>
+                        <GridItem span={{ md: 4, lg: 4 }}>
                             <TextField label="Destination country" name="rate-destination-country" required hint="ISO code, e.g. IN" value={form.destinationCountry}
                                 error={need(form.destinationCountry, 'Required')}
                                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('destinationCountry', e.target.value.toUpperCase())} />
                         </GridItem>
-                        <GridItem span={{ md: 3, lg: 2 }}>
+                        <GridItem span={{ md: 4, lg: 4 }}>
                             <TextField label="Destination city" name="rate-destination-city" value={form.destinationCity}
                                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('destinationCity', e.target.value)} />
                         </GridItem>
-                        <GridItem span={{ md: 3, lg: 2 }}>
+                        <GridItem span={{ md: 4, lg: 4 }}>
                             <TextField label="Destination postcode" name="rate-destination-postal" value={form.destinationPostal}
                                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('destinationPostal', e.target.value)} />
                         </GridItem>

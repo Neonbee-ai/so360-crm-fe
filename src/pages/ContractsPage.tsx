@@ -19,8 +19,8 @@ const BASE = '/crm/contracts';
 const ContractsPage: React.FC = () => {
     const navigate = useNavigate();
     const shell = useShellBridge();
-    const canCreate = shell.hasPermission('contracts.create');
-    const canUpdate = shell.hasPermission('contracts.update');
+    const canCreate = (shell?.hasPermission?.('contracts.create') ?? false);
+    const canUpdate = (shell?.hasPermission?.('contracts.update') ?? false);
     const { settings } = useBusinessSettings();
     const formatters = useFormatters({
         currency: settings?.base_currency || 'XXX',
@@ -72,7 +72,7 @@ const ContractsPage: React.FC = () => {
             header: 'Contract',
             render: (c) => (
                 <>
-                    <Text tone="strong" wrap="anywhere">{c.title}</Text>
+                    <Text weight="semibold">{c.title}</Text>
                     {' '}
                     <Text tone="muted" size="caption">{c.contract_number}</Text>
                 </>
@@ -94,7 +94,7 @@ const ContractsPage: React.FC = () => {
             header: 'Committed volume',
             align: 'right',
             render: (c) => (c.committed_volume != null && c.committed_volume_unit
-                ? <Text numeric>{c.committed_volume} {VOLUME_UNIT_LABELS[c.committed_volume_unit]}</Text>
+                ? <Text>{c.committed_volume} {VOLUME_UNIT_LABELS[c.committed_volume_unit]}</Text>
                 : <Text tone="muted">—</Text>),
         },
         { key: 'billing', header: 'Billing', render: (c) => BILLING_MODE_LABELS[c.billing_mode] },

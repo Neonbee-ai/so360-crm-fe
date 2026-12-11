@@ -90,12 +90,11 @@ const ContractFormPage: React.FC = () => {
     return (
         <FormPageTemplate
             trail={TRAIL}
-            formId="contract-form"
-            onSubmit={() => onSave()}
             title={isEdit ? 'Edit contract' : 'New contract'}
             secondaryAction={<Button type="button" variant="secondary" onClick={() => navigate(isEdit ? `${LIST}/${id}` : LIST)}>Cancel</Button>}
             primaryAction={<Button type="submit" form="contract-form" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>}
         >
+            <form id="contract-form" onSubmit={(e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); void onSave(); }} noValidate>
             <FormSection title="Contract">
                 <TextField
                     label="Title" name="contract-title" required error={errors.title} value={values.title}
@@ -194,6 +193,7 @@ const ContractFormPage: React.FC = () => {
                     onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => set('notes', e.target.value)}
                 />
             </FormSection>
+            </form>
         </FormPageTemplate>
     );
 };

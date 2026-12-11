@@ -22,7 +22,7 @@ const ContractDetailPage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const shell = useShellBridge();
-    const canUpdate = shell.hasPermission('contracts.update');
+    const canUpdate = (shell?.hasPermission?.('contracts.update') ?? false);
     const activateFlag = useCrmFeatureFlag('action:crm:contracts:activate');
     const canActivate = canUpdate && activateFlag;
     const canTerminate = canActivate;

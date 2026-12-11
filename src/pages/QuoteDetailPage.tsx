@@ -71,7 +71,7 @@ function freightLineFields(l: QuoteLine): Partial<QuoteLine> {
 }
 
 const freightCell = (value: number | string | null | undefined) =>
-    value == null || value === '' ? <Text tone="muted">—</Text> : <Text numeric>{value}</Text>;
+    value == null || value === '' ? <Text tone="muted">—</Text> : <Text>{value}</Text>;
 
 const QuoteDetailPage = () => {
     const [confirm, confirmDialog] = useConfirm();
