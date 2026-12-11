@@ -523,4 +523,16 @@ describe('CreateDealModal', () => {
       });
     });
   });
+
+  describe('Given settings (and the flags they wait for) have not loaded', () => {
+    it('When the modal opens / Then Create is disabled until getSettings resolves', async () => {
+      let release!: (v: any) => void;
+      mockGetSettings.mockReturnValue(new Promise((r) => { release = r; }));
+      render(<CreateDealModal {...defaultProps} />);
+      const submit = screen.getByRole('button', { name: /create deal/i });
+      expect(submit).toBeDisabled();
+      release({ deal_stages: [{ id: 'new', name: 'New' }], deal_custom_fields: [], deal_naming: { enabled: false } });
+      await waitFor(() => expect(screen.getByRole('button', { name: /create deal/i })).not.toBeDisabled());
+    });
+  });
 });

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
 
-const flags = vi.hoisted(() => ({ on: new Set<string>() }));
+const flags = vi.hoisted(() => ({ on: new Set<string>(), loaded: true }));
 
 vi.mock('../services/crmService', () => ({
     crmService: {
@@ -27,7 +27,7 @@ vi.mock('../services/crmService', () => ({
 vi.mock('@so360/shell-context', () => ({
     useBusinessSettings: () => ({ settings: { base_currency: 'USD', document_language: 'en-US', timezone: 'UTC' } }),
     useShellBridge: () => ({
-        effectiveFlagsLoaded: true,
+        effectiveFlagsLoaded: flags.loaded,
         isFeatureEnabled: (key: string) => (key === 'submodule:crm:settings' ? true : flags.on.has(key)),
         isFeatureHidden: () => false,
     }),
@@ -37,7 +37,7 @@ import SettingsPage from './SettingsPage';
 
 const FLAG = 'submodule:crm:deal_stages_from_flow';
 
-beforeEach(() => flags.on.clear());
+beforeEach(() => { flags.on.clear(); flags.loaded = true; });
 
 describe('Given CRM Settings -> Pipeline', () => {
     describe('When the deal_stages_from_flow flag is on', () => {
@@ -59,6 +59,17 @@ describe('Given CRM Settings -> Pipeline', () => {
         it('Then the editable pipeline card with Add stage is unchanged', async () => {
             render(<SettingsPage />);
             await waitFor(() => expect(screen.getByRole('button', { name: /add stage/i })).toBeInTheDocument());
+            expect(screen.queryByTestId('crm-deal-stages-flow-banner')).toBeNull();
+        });
+    });
+
+    describe('When the shell flags are still loading', () => {
+        it('Then neither the editable pipeline form nor the Flow banner is shown (no legacy flash)', async () => {
+            flags.loaded = false;
+            flags.on.add(FLAG);
+            render(<SettingsPage />);
+            await new Promise((r) => setTimeout(r, 50));
+            expect(screen.queryByRole('button', { name: /add stage/i })).toBeNull();
             expect(screen.queryByTestId('crm-deal-stages-flow-banner')).toBeNull();
         });
     });
