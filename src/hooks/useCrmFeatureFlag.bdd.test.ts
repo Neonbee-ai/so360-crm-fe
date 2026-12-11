@@ -61,6 +61,7 @@ describe('Given the useCrmFeatureFlag hook', () => {
                 DASHBOARD_CUSTOMIZE: 'submodule:crm:dashboard_customize',
                 DATA_EXPORT: 'action:crm:data_export',
                 KPI_DRILLDOWN_BASIS: 'submodule:crm:kpi_drilldown_basis',
+                DEAL_STAGES_FROM_FLOW: 'submodule:crm:deal_stages_from_flow',
             });
         });
     });

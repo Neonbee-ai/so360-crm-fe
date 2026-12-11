@@ -63,7 +63,7 @@ vi.mock('@so360/design-system', async (importOriginal) => {
 
 vi.mock('@so360/shell-context', () => ({
   useBusinessSettings: () => ({ settings: { base_currency: 'USD', document_language: 'en-US', timezone: 'UTC' } }),
-  useShellBridge: vi.fn(() => ({ effectiveFlagsLoaded: true, isFeatureEnabled: (k: string) => k !== 'submodule:crm:dl_custom_fields', isFeatureHidden: () => false })),
+  useShellBridge: vi.fn(() => ({ effectiveFlagsLoaded: true, isFeatureEnabled: (k: string) => k !== 'submodule:crm:dl_custom_fields' && k !== 'submodule:crm:deal_stages_from_flow', isFeatureHidden: () => false })),
 }));
 
 import SettingsPage from './SettingsPage';
@@ -122,7 +122,7 @@ describe('SettingsPage BDD', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     const shell = await import('@so360/shell-context');
-    vi.mocked(shell.useShellBridge).mockImplementation(() => ({ effectiveFlagsLoaded: true, isFeatureEnabled: (k: string) => k !== 'submodule:crm:dl_custom_fields', isFeatureHidden: () => false }));
+    vi.mocked(shell.useShellBridge).mockImplementation(() => ({ effectiveFlagsLoaded: true, isFeatureEnabled: (k: string) => k !== 'submodule:crm:dl_custom_fields' && k !== 'submodule:crm:deal_stages_from_flow', isFeatureHidden: () => false }));
     mockGetSettings.mockResolvedValue(mockSettings);
     mockUpdateSettings.mockResolvedValue(mockSettings);
     mockUpdateDealNaming.mockResolvedValue({ enabled: true, template: '{lead_name}', prefix: '', suffix: '', separator: ' - ', sequence: { enabled: false, reset_mode: 'none', padding: 4, start_at: 1 } });
@@ -199,7 +199,7 @@ describe('SettingsPage BDD', () => {
 
     it('Given dl_custom_fields flag on / When Custom Fields tab clicked / Then deprecation banner replaces the editors', async () => {
       const shell = await import('@so360/shell-context');
-      vi.mocked(shell.useShellBridge).mockImplementation(() => ({ effectiveFlagsLoaded: true, isFeatureEnabled: () => true, isFeatureHidden: () => false }));
+      vi.mocked(shell.useShellBridge).mockImplementation(() => ({ effectiveFlagsLoaded: true, isFeatureEnabled: (k: string) => k !== 'submodule:crm:deal_stages_from_flow', isFeatureHidden: () => false }));
       const user = userEvent.setup();
       render(<SettingsPage />);
       await waitFor(() => expect(screen.getByText('CRM Settings')).toBeInTheDocument());
@@ -210,7 +210,7 @@ describe('SettingsPage BDD', () => {
 
     it('Given dl_custom_fields flag on and onOpenDataSettings / When the banner action is clicked / Then it navigates in-shell via the callback', async () => {
       const shell = await import('@so360/shell-context');
-      vi.mocked(shell.useShellBridge).mockImplementation(() => ({ effectiveFlagsLoaded: true, isFeatureEnabled: () => true, isFeatureHidden: () => false }));
+      vi.mocked(shell.useShellBridge).mockImplementation(() => ({ effectiveFlagsLoaded: true, isFeatureEnabled: (k: string) => k !== 'submodule:crm:deal_stages_from_flow', isFeatureHidden: () => false }));
       const onOpen = vi.fn();
       const user = userEvent.setup();
       render(<SettingsPage onOpenDataSettings={onOpen} />);
@@ -222,7 +222,7 @@ describe('SettingsPage BDD', () => {
 
     it('Given dl_custom_fields flag on and no onOpenDataSettings / Then the banner has no action button', async () => {
       const shell = await import('@so360/shell-context');
-      vi.mocked(shell.useShellBridge).mockImplementation(() => ({ effectiveFlagsLoaded: true, isFeatureEnabled: () => true, isFeatureHidden: () => false }));
+      vi.mocked(shell.useShellBridge).mockImplementation(() => ({ effectiveFlagsLoaded: true, isFeatureEnabled: (k: string) => k !== 'submodule:crm:deal_stages_from_flow', isFeatureHidden: () => false }));
       const user = userEvent.setup();
       render(<SettingsPage />);
       await waitFor(() => expect(screen.getByText('CRM Settings')).toBeInTheDocument());
@@ -547,7 +547,7 @@ describe('SettingsPage BDD', () => {
       const { useShellBridge } = await import('@so360/shell-context');
       vi.mocked(useShellBridge).mockReturnValue({
         effectiveFlagsLoaded: true,
-        isFeatureEnabled: () => true,
+        isFeatureEnabled: (k: string) => k !== 'submodule:crm:deal_stages_from_flow',
       } as any);
       render(<SettingsPage />);
       await waitFor(() => expect(screen.getByText('CRM Settings')).toBeInTheDocument());

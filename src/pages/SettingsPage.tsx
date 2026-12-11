@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { crmService, settingsApi } from '../services/crmService';
 import { CRMSettings, SourceTypeOption, LeadScoringRule, ScoreCategory } from '../types/crm';
 import { Save, AlertCircle, Edit2, Archive, Plus, Trash2, Loader2, Zap, Trophy, ShieldCheck, ToggleLeft, ToggleRight, X, Check, RefreshCw } from 'lucide-react';
-import { Banner, toast, SettingsPageTemplate, Button, IconButton, TextField, Select, Card, ColorPicker, Grid, GridItem, Badge } from '@so360/design-system';
+import { Banner, toast, SettingsPageTemplate, Button, IconButton, TextField, Select, Card, ColorPicker, Grid, GridItem, Badge, DataTable } from '@so360/design-system';
 import { StageStatusSelect } from '../components/common/StageStatusSelect';
 import { useShellBridge } from '@so360/shell-context';
 import DealNamingSettingsTab from './components/settings/DealNamingSettingsTab';
@@ -15,7 +15,7 @@ import QuoteApprovalSettingsTab from './components/settings/QuoteApprovalSetting
 import TaskReminderSettingsTab from './components/settings/TaskReminderSettingsTab';
 import SalesCommissionSettingsTab from './components/settings/SalesCommissionSettingsTab';
 import LeadTemperatureSettingsCard from './components/settings/LeadTemperatureSettingsCard';
-import { useCrmFeatureFlag, RE_FLAGS } from '../hooks/useCrmFeatureFlag';
+import { useCrmFeatureFlag, useCrmFlagsLoaded, RE_FLAGS } from '../hooks/useCrmFeatureFlag';
 import { DL_CUSTOM_FIELDS_FLAG } from '../components/customFields/DlCustomFieldsPanel';
 
 type SettingsTab = 'pipeline' | 'lead-stages' | 'custom-fields' | 'sources' | 'scoring' | 'deal-naming' | 'assignment' | 'sales-commission' | 'loss-reasons' | 'lead-rating' | 'duplicate-rules' | 'quote-approvals' | 'task-reminders';
@@ -106,6 +106,10 @@ const SettingsPage = ({ onOpenIcps, onOpenDataSettings, onOpenEstimator, onOpenF
     const unitAllocationEnabled = useCrmFeatureFlag(RE_FLAGS.UNIT_ALLOCATION);
     const salesSettingsEnabled = commissionsEnabled || unitAllocationEnabled;
     const leadTemperatureEnabled = useCrmFeatureFlag(RE_FLAGS.LEAD_TEMPERATURE);
+    // Flag on: deal stages are Flow states, shown read-only (same pattern as Lead stages).
+    const dealStagesFromFlow = useCrmFeatureFlag(RE_FLAGS.DEAL_STAGES_FROM_FLOW);
+    // While flags load the flag reads off: never show the editable legacy form then.
+    const flagsLoaded = useCrmFlagsLoaded();
     const [settings, setSettings] = useState<CRMSettings | null>(null);
     const [activeTab, setActiveTab] = useState<SettingsTab>('pipeline');
     const [isLoading, setIsLoading] = useState(true);
@@ -509,7 +513,7 @@ const SettingsPage = ({ onOpenIcps, onOpenDataSettings, onOpenEstimator, onOpenF
         setSettings({ ...settings, lead_sources: newSources });
     };
 
-    if (isLoading || !settings) {
+    if (isLoading || !settings || !flagsLoaded) {
         return (
             <SettingsPageTemplate trail={[]} title="CRM Settings" description="Configure your workspace and custom data points" loading />
         );
@@ -563,7 +567,49 @@ const SettingsPage = ({ onOpenIcps, onOpenDataSettings, onOpenEstimator, onOpenF
             onSectionChange={(id) => setActiveTab(id as SettingsTab)}
         >
             <div className="flex flex-col gap-nb-4">
-                {activeTab === 'pipeline' && (
+                {activeTab === 'pipeline' && dealStagesFromFlow && (
+                    <Card title="Deal Pipeline Stages" padding="none">
+                        <Banner
+                            variant="info"
+                            data-testid="crm-deal-stages-flow-banner"
+                            action={onOpenFlow ? { label: 'Open in Flow', onClick: onOpenFlow } : undefined}
+                        >
+                            Deal stages are managed in the Flow module. To add or change a stage, edit the CRM deal workflow in Flow.
+                        </Banner>
+                        <DataTable
+                            name="crm-deal-stages-flow"
+                            data-testid="crm-deal-stages-flow-table"
+                            columns={[
+                                { key: 'order', header: '#', widthClassName: 'w-12', render: (r: { idx: number }) => r.idx + 1 },
+                                { key: 'name', header: 'Stage', render: (r: { stage: CRMSettings['deal_stages'][number] }) => r.stage.name },
+                                {
+                                    key: 'type',
+                                    header: 'Type',
+                                    render: (r: { stage: CRMSettings['deal_stages'][number] }) => (
+                                        <Badge size="sm" tone={r.stage.type === 'WON' ? 'success' : r.stage.type === 'LOST' ? 'warning' : 'info'}>
+                                            {r.stage.type === 'WON' ? 'Won' : r.stage.type === 'LOST' ? 'Lost' : 'Open'}
+                                        </Badge>
+                                    ),
+                                },
+                                {
+                                    key: 'probability',
+                                    header: 'Probability',
+                                    align: 'right',
+                                    render: (r: { stage: CRMSettings['deal_stages'][number] }) => (
+                                        <span data-testid={`crm-deal-stage-prob-${r.stage.id}`}>
+                                            {r.stage.probability == null ? 'Not set' : `${r.stage.probability}%`}
+                                        </span>
+                                    ),
+                                },
+                            ]}
+                            rows={settings.deal_stages.map((stage, idx) => ({ stage, idx }))}
+                            rowKey={(r) => r.stage.id}
+                            getRowProps={(r) => ({ 'data-testid': `crm-deal-stage-row-${r.stage.id}` })}
+                        />
+                    </Card>
+                )}
+
+                {activeTab === 'pipeline' && !dealStagesFromFlow && (
                     <Card title="Deal Pipeline Stages" padding="none" actions={(
                         <Button variant="secondary" onClick={addStage}><Plus size={16} aria-hidden="true" /> Add stage</Button>
                     )}>
