@@ -88,6 +88,13 @@ const EnquiryProduct: React.FC<{ meta?: Record<string, string> }> = ({ meta }) =
     );
 };
 
+/** Order reference of a StoreFront checkout note (Pulse 9b4da605), else null. */
+export function checkoutNoteOrderRef(event: EntityTimelineEvent): string | null {
+    const m = event.metadata;
+    if (!m || m.source !== 'storefront_checkout') return null;
+    return m.order_number || m.order_id || null;
+}
+
 const TimelineEventCard: React.FC<Props> = ({ event, isPinned, onTogglePin, onEdit, onDelete }) => {
     const formatters = useCRMFormatters();
     const link = relatedLink(event);

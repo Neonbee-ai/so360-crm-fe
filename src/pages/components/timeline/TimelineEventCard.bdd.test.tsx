@@ -136,3 +136,31 @@ describe('TimelineEventCard — ENQUIRY', () => {
         expect(screen.queryByTestId('enquiry-product')).toBeNull();
     });
 });
+
+describe('TimelineEventCard — StoreFront checkout note (Pulse 9b4da605)', () => {
+    it('Given a checkout-note event with an order number, When rendered, Then the order reference badge and note text show', () => {
+        renderCard(baseEvent({
+            icon: 'note',
+            title: 'Checkout note · Order ORD-9',
+            description: 'Leave at the gate',
+            related_type: 'activity',
+            metadata: { source: 'storefront_checkout', order_id: 'o-1', order_number: 'ORD-9' },
+        }));
+        expect(screen.getByTestId('timeline-order-ref').textContent).toBe('Storefront order ORD-9');
+        expect(screen.getByText('Leave at the gate')).toBeTruthy();
+    });
+
+    it('Given a checkout note with only an order id, When rendered, Then the id is the reference', () => {
+        renderCard(baseEvent({ metadata: { source: 'storefront_checkout', order_id: 'o-1' } }));
+        expect(screen.getByTestId('timeline-order-ref').textContent).toBe('Storefront order o-1');
+    });
+
+    it.each([
+        [undefined],
+        [{ source: 'storefront_product', order_number: 'X' }],
+        [{ source: 'storefront_checkout' }],
+    ])('Given metadata %p, When rendered, Then no order badge', (metadata) => {
+        renderCard(baseEvent({ metadata: metadata as any }));
+        expect(screen.queryByTestId('timeline-order-ref')).toBeNull();
+    });
+});
