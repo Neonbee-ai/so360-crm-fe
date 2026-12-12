@@ -353,6 +353,90 @@ export interface QuoteLine {
     discount_percent?: number;
     tax_rate?: number;
     line_total?: number;
+    /** 'freight' lines carry the lane/measure fields below (crm migration 2026121000). */
+    line_kind?: QuoteLineKind;
+    charge_type_code?: string | null;
+    origin_label?: string | null;
+    destination_label?: string | null;
+    origin_zone_id?: string | null;
+    destination_zone_id?: string | null;
+    shipping_method?: FreightShippingMethod | null;
+    pieces?: number | null;
+    weight_kg?: number | null;
+    volume_cbm?: number | null;
+    chargeable_weight_kg?: number | null;
+    rate_card_id?: string | null;
+    rating_snapshot?: Record<string, unknown> | null;
+    rated_at?: string | null;
+    rate_overridden?: boolean;
+}
+
+export type QuoteLineKind = 'item' | 'freight';
+
+export type FreightShippingMethod =
+    | 'express_courier' | 'air_freight' | 'sea_freight_fcl' | 'sea_freight_lcl' | 'road_freight'
+    | 'rail_freight' | 'same_day' | 'last_mile' | 'intermodal' | 'cargo_charter';
+
+export type ContractStatus = 'draft' | 'pending_signature' | 'signed' | 'active' | 'expired' | 'terminated' | 'cancelled';
+export type ContractVolumeUnit = 'shipments' | 'kg' | 'tonnes' | 'cbm' | 'pallets' | 'teu';
+export type ContractCommitmentPeriod = 'monthly' | 'quarterly' | 'annual' | 'term';
+export type ContractBillingMode = 'per_shipment' | 'consolidated';
+export type ContractBillingCycle = 'weekly' | 'fortnightly' | 'monthly';
+
+export interface CrmContract {
+    id: string;
+    contract_number: string;
+    title: string;
+    customer_id: string;
+    customer_name?: string | null;
+    deal_id?: string | null;
+    quote_id?: string | null;
+    owner_person_id?: string | null;
+    owner_name?: string | null;
+    status: ContractStatus;
+    valid_from: string;
+    valid_to: string;
+    currency: string;
+    committed_volume?: number | null;
+    committed_volume_unit?: ContractVolumeUnit | null;
+    commitment_period?: ContractCommitmentPeriod | null;
+    billing_mode: ContractBillingMode;
+    billing_cycle: ContractBillingCycle;
+    payment_terms?: string | null;
+    rate_card_id?: string | null;
+    sign_request_id?: string | null;
+    sign_synced_at?: string | null;
+    sign_status_note?: string | null;
+    signed_offline?: boolean;
+    offline_reason?: string | null;
+    signed_at?: string | null;
+    activated_at?: string | null;
+    terminated_at?: string | null;
+    termination_reason?: string | null;
+    terms?: string | null;
+    notes?: string | null;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface CrmContractInput {
+    title: string;
+    customer_id: string;
+    deal_id?: string;
+    quote_id?: string;
+    valid_from: string;
+    valid_to: string;
+    currency: string;
+    committed_volume?: number;
+    committed_volume_unit?: ContractVolumeUnit;
+    commitment_period?: ContractCommitmentPeriod;
+    billing_mode: ContractBillingMode;
+    billing_cycle: ContractBillingCycle;
+    payment_terms?: string;
+    rate_card_id?: string;
+    owner_person_id?: string;
+    terms?: string;
+    notes?: string;
 }
 
 // Inventory item types — used by ProductPickerModal

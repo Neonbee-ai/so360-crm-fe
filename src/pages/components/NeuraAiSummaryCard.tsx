@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Button, Card, IconButton, Skeleton } from '@so360/design-system';
+import { Button, Card, IconButton, Skeleton, Text } from '@so360/design-system';
 import { RefreshCw, AlertCircle } from 'lucide-react';
 import { neuraAiService, inboxIntegrationApi, NeuraEntityRef } from '../../services/crmService';
 
@@ -9,12 +9,13 @@ interface Props {
     /** Org has the Inbox module enabled — gates the Inbox-communications fetch. */
     isInboxEnabled: boolean;
     /** CRM entity being summarised. Defaults to a lead; a deal reuses the same card. */
-    entity?: 'leads' | 'deals' | 'partners';
+    entity?: 'leads' | 'deals' | 'partners' | 'contracts';
 }
 
 const conversationStorageKey = (leadId: string) => `neura_ai_conversation:${leadId}`;
 const summaryCacheKey = (leadId: string) => `neura_ai_summary:${leadId}`;
 const PARTNER_SUMMARY_PROMPT = 'Summarize this partner for me: type, status, contact details, linked deals and commissions, recent activity, and any risks or next steps I should be aware of. Be concise.';
+const CONTRACT_SUMMARY_PROMPT = 'Summarize this contract for me: customer, status, validity period, committed volume, billing terms, linked rate card, and any risks such as nearing expiry or low volume. Be concise.';
 const DEAL_SUMMARY_PROMPT = 'Summarize this deal for me: current stage, value, linked customer, recent activity, and any risks or next steps I should be aware of. Be concise.';
 /** A summary is reused for this long on revisits — every page mount used to
  *  fire a fresh identical LLM call (audited: 11 byte-identical asks in 5h). */
@@ -48,6 +49,7 @@ async function buildInboxContext(leadId: string): Promise<string | null> {
 const NeuraAiSummaryCard: React.FC<Props> = ({ leadId, leadLabel, isInboxEnabled, entity = 'leads' }) => {
     const isDeal = entity === 'deals';
     const isPartner = entity === 'partners';
+    const isContract = entity === 'contracts';
     const [summary, setSummary] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -82,13 +84,13 @@ const NeuraAiSummaryCard: React.FC<Props> = ({ leadId, leadLabel, isInboxEnabled
                 localStorage.getItem(conversationStorageKey(leadId)) ||
                 sessionStorage.getItem(conversationStorageKey(leadId));
             if (!conversationId) {
-                const conversation = await neuraAiService.createConversation(`Neura AI · ${isDeal ? 'Deal' : isPartner ? 'Partner' : 'Lead'} ${leadLabel || leadId}`);
+                const conversation = await neuraAiService.createConversation(`Neura AI · ${isDeal ? 'Deal' : isPartner ? 'Partner' : isContract ? 'Contract' : 'Lead'} ${leadLabel || leadId}`);
                 conversationId = conversation.id;
                 localStorage.setItem(conversationStorageKey(leadId), conversationId);
             }
 
-            const inboxContext = isInboxEnabled && !isDeal && !isPartner ? await buildInboxContext(leadId) : null;
-            const basePrompt = isDeal ? DEAL_SUMMARY_PROMPT : isPartner ? PARTNER_SUMMARY_PROMPT : SUMMARY_PROMPT;
+            const inboxContext = isInboxEnabled && !isDeal && !isPartner && !isContract ? await buildInboxContext(leadId) : null;
+            const basePrompt = isDeal ? DEAL_SUMMARY_PROMPT : isPartner ? PARTNER_SUMMARY_PROMPT : isContract ? CONTRACT_SUMMARY_PROMPT : SUMMARY_PROMPT;
             const prompt = inboxContext ? `${basePrompt}\n\n${inboxContext}` : basePrompt;
 
             const result = await neuraAiService.sendMessage(conversationId, prompt, entityRef);
@@ -133,7 +135,7 @@ const NeuraAiSummaryCard: React.FC<Props> = ({ leadId, leadLabel, isInboxEnabled
             {isLoading && !summary ? (
                 <div role="status" aria-busy="true" className="space-y-nb-2 text-fg-muted py-4">
                     <Skeleton.List count={3} />
-                    <span className="text-xs">Neura AI is reviewing this {isDeal ? 'deal' : isPartner ? 'partner' : 'lead'}…</span>
+                    <Text size="caption">Neura AI is reviewing this {isDeal ? 'deal' : isPartner ? 'partner' : isContract ? 'contract' : 'lead'}…</Text>
                 </div>
             ) : error && !summary ? (
                 <div className="flex items-center gap-2 text-danger py-2">
@@ -144,7 +146,7 @@ const NeuraAiSummaryCard: React.FC<Props> = ({ leadId, leadLabel, isInboxEnabled
                 <p className="text-xs text-fg-subtle leading-relaxed whitespace-pre-wrap">{summary}</p>
             ) : (
                 <div className="flex items-center justify-between gap-nb-2 py-nb-1">
-                    <span className="text-xs text-fg-muted">Get a quick AI summary of this {isDeal ? 'deal' : isPartner ? 'partner' : 'lead'}.</span>
+                    <Text tone="muted" size="caption">Get a quick AI summary of this {isDeal ? 'deal' : isPartner ? 'partner' : isContract ? 'contract' : 'lead'}.</Text>
                     <Button variant="secondary" onClick={() => fetchSummary(true)}>Generate summary</Button>
                 </div>
             )}

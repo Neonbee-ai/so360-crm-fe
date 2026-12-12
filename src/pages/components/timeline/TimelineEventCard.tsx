@@ -53,6 +53,13 @@ export function inboxThreadHref(event: EntityTimelineEvent): string | null {
         : null;
 }
 
+/** Order reference of a StoreFront checkout note (Pulse 9b4da605), else null. */
+export function checkoutNoteOrderRef(event: EntityTimelineEvent): string | null {
+    const m = event.metadata;
+    if (!m || m.source !== 'storefront_checkout') return null;
+    return m.order_number || m.order_id || null;
+}
+
 /** Only http(s) URLs become links; anything else (javascript:, data:) stays text. */
 export function safeHttpUrl(u?: string): string | null {
     if (!u) return null;
