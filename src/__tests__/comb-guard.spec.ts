@@ -143,6 +143,35 @@ function scanPageTrail(source: string): number[] {
   return out;
 }
 
+/**
+ * File-level rule `select-entity-list`: a `<Select` whose `options` come from a tenant data list (accounts,
+ * vendors, customers, tax codes, currencies, banks, cost centres, projects, funds, products, warehouses,
+ * people) must be a searchable `Combobox` (comb-page-standard.md §8.12): such lists grow per tenant and a
+ * plain Select cannot be searched. The opening tag is read until its closing `>` (multi-line props covered).
+ * A `comb-exception` marker on the tag line skips it. Mirrored in comb-guard-allowlist.sh (awk).
+ */
+const SELECT_TAG_RE = /<Select([^A-Za-z0-9_.]|$)/;
+/** The options expression must START with an identifier whose word (start, after `.`/`_`, or camel-case hump) is a
+ * tenant-entity name. Inline `[...]` literals and UPPER_CASE constants are static lists and never match. */
+const ENTITY_OPTIONS_RES = [
+  /options=[{][ \t\n]*([A-Za-z0-9_$.]*[._])?(account|vendor|supplier|customer|contact|tax|currenc|bank|costCent|cost_cent|project|fund|ledger|product|warehouse|employee|people|person)/,
+  /options=[{][ \t\n]*[A-Za-z0-9_$.]*(Account|Vendor|Supplier|Customer|Contact|Tax|Currenc|Bank|CostCent|Project|Fund|Ledger|Product|Warehouse|Employee|People|Person)/,
+];
+function scanSelectEntity(source: string): number[] {
+  const lines = source.split('\n');
+  const out: number[] = [];
+  lines.forEach((text, i) => {
+    if (COMMENT_RE.test(text) || text.includes(EXCEPTION_MARK) || !SELECT_TAG_RE.test(text)) return;
+    let tag = '';
+    for (let j = i; j < Math.min(lines.length, i + 60); j++) {
+      tag += lines[j] + '\n';
+      if (/^[ \t]*\/?>/.test(lines[j]) || /\/>[ \t]*$/.test(lines[j]) || (j === i && />[ \t]*$/.test(lines[j]))) break;
+    }
+    if (ENTITY_OPTIONS_RES.some((re) => re.test(tag))) out.push(i + 1);
+  });
+  return out;
+}
+
 interface Hit { file: string; line: number; rule: string }
 
 const COMPILED = RULES.map((r) => ({ ...r, res: r.patterns.map((p) => new RegExp(p)), skip: r.unless ? new RegExp(r.unless) : null }));
@@ -175,6 +204,9 @@ function scanRepo(): Hit[] {
     if (ext === '.tsx' && !MODULE_HOME_FILES.includes(rel)) {
       for (const line of scanPageTrail(fs.readFileSync(abs, 'utf8'))) hits.push({ file: rel, line, rule: 'page-trail' });
     }
+    if (ext === '.tsx') {
+      for (const line of scanSelectEntity(fs.readFileSync(abs, 'utf8'))) hits.push({ file: rel, line, rule: 'select-entity-list' });
+    }
   }
   return hits;
 }
@@ -190,8 +222,14 @@ const PAGE_TRAIL_RULE = {
   fix: 'Pass trail={[...]} (module home pages go in MODULE_HOME_FILES)',
 };
 
+const SELECT_ENTITY_RULE = {
+  id: 'select-entity-list',
+  message: 'Plain Select fed by a tenant data list (accounts, vendors, tax, currency, bank, ...)',
+  fix: 'Use the searchable Combobox from @so360/design-system (comb-page-standard.md §8.12)',
+};
+
 const fmt = (h: Hit): string => {
-  const r = h.rule === 'page-trail' ? PAGE_TRAIL_RULE : RULES.find((x) => x.id === h.rule)!;
+  const r = h.rule === 'page-trail' ? PAGE_TRAIL_RULE : h.rule === 'select-entity-list' ? SELECT_ENTITY_RULE : RULES.find((x) => x.id === h.rule)!;
   return `  ${h.file}:${h.line}  [${h.rule}] ${r.message} -> ${r.fix}`;
 };
 
@@ -238,6 +276,26 @@ describe('Comb guard: pages follow the Comb UI standard', () => {
       ['// <ListPageTemplate title="X">', []],
     ];
     for (const [src, expected] of cases) expect(scanPageTrail(src), src).toEqual(expected);
+  });
+
+  it('Given Select tags / When scanned / Then only those fed by a tenant data list are reported', () => {
+    const cases: Array<[string, number[]]> = [
+      ['<Select label="Account" options={accountOptions} />', [1]],
+      ['<Select\n  label="Vendor"\n  options={vendors.map((v) => ({ value: v.id, label: v.name }))}\n/>', [1]],
+      ['<Select\n  label="Currency"\n  value={c}\n  options={currencyOptions}\n>', [1]],
+      ['<Select label="Status" options={STATUS_OPTIONS} />', []],
+      ['<Select label="Bank" options={ledger.bankAccounts} />', [1]],
+      ['<Select label="Cost centre" options={costCentreOptions} />', [1]],
+      ['<Select label="Repeat" options={RECURRENCE_INTERVAL_OPTIONS} />', []],
+      ['<Select label="Type" options={ACCOUNT_TYPES.map((t) => ({ value: t, label: t }))} />', []],
+      ["<Select\n  label=\"Method\"\n  options={[\n    { value: 'bank_transfer', label: 'Bank transfer' },\n  ]}\n/>", []],
+      ['<Select label="Period" options={periodOptions} />\n<Combobox options={accountOptions} />', []],
+      ['<Combobox label="Account" options={accountOptions} />', []],
+      ['<SelectField options={taxCodes} />', []],
+      ['<Select options={bankAccounts} /> {/* comb-exception: fixed 3-item list */}', []],
+      ['// <Select options={accountOptions} />', []],
+    ];
+    for (const [src, expected] of cases) expect(scanSelectEntity(src), src).toEqual(expected);
   });
 
   const hits = scanRepo();
