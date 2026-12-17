@@ -6,6 +6,8 @@ export interface FilterState {
   owner: string;
   creator: string;
   rating: string;
+  /** StoreFront enquiry source ('All' = no filter). */
+  sourceType?: string;
   dateRange: string;
   customDateStart: string;
   customDateEnd: string;
@@ -20,6 +22,7 @@ export const DEFAULT_FILTERS: FilterState = {
   owner: 'All',
   creator: 'All',
   rating: 'All',
+  sourceType: 'All',
   dateRange: 'All',
   customDateStart: '',
   customDateEnd: '',
@@ -45,6 +48,7 @@ export function buildLeadsQuery(f: FilterState, advanced: FilterGroup | null) {
   if (f.owner !== 'All' && f.owner !== UNASSIGNED_OWNER) q.owner_id = f.owner;
   if (f.creator !== 'All') q.created_by = f.creator;
   if (f.rating !== 'All') q.rating_id = f.rating;
+  if (f.sourceType && f.sourceType !== 'All') q.source_type = f.sourceType;
   if (DATE_RANGE_PRESETS[f.dateRange]) {
     q.date_range = DATE_RANGE_PRESETS[f.dateRange];
   } else if (f.dateRange === 'Custom' && f.customDateStart && f.customDateEnd) {

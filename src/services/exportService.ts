@@ -53,7 +53,7 @@ export interface DealExportFilters {
     end_date?: string;
     owner_id?: string;
     stage_id?: string;
-    status?: 'open' | 'won' | 'lost';
+    status?: 'open' | 'won' | 'lost' | 'closed';
 }
 
 export const exportService = {

@@ -25,7 +25,7 @@ vi.mock('../hooks/useShellBridge', () => ({
     orgId: '8317fe18-6ac4-4ac4-b71d-dc13122a905d',
     userId: '4a1832f4-f7bb-44bf-ad01-9431d8b14efc',
     effectiveFlagsLoaded: true,
-    isFeatureEnabled: vi.fn().mockReturnValue(true),
+    isFeatureEnabled: vi.fn().mockImplementation((k: string) => k !== 'submodule:crm:deal_stages_from_flow'),
   }),
 }));
 

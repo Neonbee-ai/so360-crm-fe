@@ -12,6 +12,10 @@ export const datasetCodeFor = (entity: DlEntity) => (entity === 'partner' ? 'cor
 
 export interface DlCustomFieldsPanelProps {
     entity: DlEntity;
+    /** Card heading. Defaults to "Custom fields"; pass a distinct label when a
+     *  page shows two field sets (e.g. the record and its partner master) so
+     *  they do not read as duplicates. */
+    title?: string;
     /** Omitted in create mode (no record yet). */
     recordId?: string;
     /** Values keyed by field_key (the record's `custom_fields` column). */
@@ -26,7 +30,14 @@ export interface DlCustomFieldsPanelProps {
     /** Controlled create form: inputs always editable, host sends `values` in its create body. */
     mode?: 'create' | 'edit';
     onValuesChange?: (next: Record<string, unknown>) => void;
+    /** Opens the dataset's field configuration. Defaults to a shell navigation. */
+    onOpenDataSettings?: () => void;
 }
+
+/** Shell route where an admin configures the fields of a dataset (datasets.manage). */
+export const dataSettingsPathFor = (entity: DlEntity) => `/settings/data/${datasetCodeFor(entity)}`;
+
+export const NO_CUSTOM_FIELDS_MSG = 'No custom fields are configured yet. Add them in Data settings; ask an admin if you cannot open it.';
 
 export const VALIDATION_UNAVAILABLE_MSG = 'Custom field validation is unavailable right now. Please try again.';
 
@@ -35,7 +46,8 @@ export const VALIDATION_UNAVAILABLE_MSG = 'Custom field validation is unavailabl
  * `crm.lead` / `crm.deal`. 409 -> the design-system panel shows its conflict
  * banner and `reload` refetches; 503 -> "validation unavailable, try again".
  */
-export function DlCustomFieldsPanel({ entity, recordId, values, version, save, reload, canEdit = true, mode, onValuesChange }: DlCustomFieldsPanelProps) {
+export function DlCustomFieldsPanel({ entity, recordId, values, version, save, reload, canEdit = true, mode, onValuesChange, title, onOpenDataSettings }: DlCustomFieldsPanelProps) {
+
     const { fields, isLoading, error } = useDatasetSchema(datasetCodeFor(entity));
     const dlFields = useMemo(() => (fields as any[]).filter((f) => !f.is_system), [fields]);
     const record = useMemo(
@@ -52,9 +64,24 @@ export function DlCustomFieldsPanel({ entity, recordId, values, version, save, r
         );
     }
 
+    if (dlFields.length === 0) {
+        return (
+            <Banner
+                variant="info"
+                data-testid="dl-cf-empty"
+                action={{
+                    label: 'Configure fields',
+                    onClick: () => (onOpenDataSettings ? onOpenDataSettings() : window.location.assign(dataSettingsPathFor(entity))),
+                }}
+            >
+                {NO_CUSTOM_FIELDS_MSG}
+            </Banner>
+        );
+    }
+
     return (
         <CustomFieldsPanel
-            title="Custom fields"
+            title={title ?? "Custom fields"}
             fields={dlFields}
             record={record}
             valuesKey="custom_fields"

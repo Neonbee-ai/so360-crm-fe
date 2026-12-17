@@ -19,6 +19,10 @@ export const RE_FLAGS = {
     RE_REPORTS: 'submodule:crm:re_reports',
     DASHBOARD_CUSTOMIZE: 'submodule:crm:dashboard_customize',
     DATA_EXPORT: 'action:crm:data_export',
+    /** Dashboard KPI drill-down: calculation-basis banner + stage probability on the board (Pulse ee6837f2). */
+    KPI_DRILLDOWN_BASIS: 'submodule:crm:kpi_drilldown_basis',
+    /** Deal pipeline stages are Flow states (module:crm:deal); Settings -> Pipeline is read-only. */
+    DEAL_STAGES_FROM_FLOW: 'submodule:crm:deal_stages_from_flow',
 } as const;
 
 /**
@@ -29,4 +33,10 @@ export const RE_FLAGS = {
 export function useCrmFeatureFlag(key: string): boolean {
     const shell = useShellBridge() as any;
     return (shell?.effectiveFlagsLoaded !== false) && (shell?.isFeatureEnabled?.(key) ?? false);
+}
+
+/** True once the shell's effective flags are loaded (same source as useCrmFeatureFlag). */
+export function useCrmFlagsLoaded(): boolean {
+    const shell = useShellBridge() as any;
+    return shell?.effectiveFlagsLoaded !== false;
 }

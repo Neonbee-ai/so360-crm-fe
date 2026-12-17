@@ -77,3 +77,27 @@ describe('isAlreadyClosedError', () => {
         expect(isAlreadyClosedError(undefined)).toBe(false);
     });
 });
+
+describe('resolveDealStage - Flow mode (stages keyed by state code, stage_id anchor)', () => {
+    const FLOW = [
+        { id: 'new', name: 'New', type: 'OPEN', stage_id: 'a-new' },
+        { id: 'qualified', name: 'Qualified', type: 'OPEN', stage_id: null },
+        { id: 'won', name: 'Won', type: 'WON', stage_id: 'a-won' },
+        { id: 'lost', name: 'Lost', type: 'LOST', stage_id: 'a-lost' },
+    ];
+    it('Given an open deal with a state code / When resolved / Then that state is returned even if stage_id is another row', () => {
+        expect(resolveDealStage({ status: 'open', current_flow_state: 'qualified', stage_id: 'a-new' }, FLOW)?.id).toBe('qualified');
+    });
+    it('Given an open deal with no code / When resolved / Then the stage_id anchor decides', () => {
+        expect(resolveDealStage({ status: 'open', stage_id: 'a-new' }, FLOW)?.id).toBe('new');
+    });
+    it('Given a won deal / When resolved / Then the won state is returned', () => {
+        expect(resolveDealStage({ status: 'won', current_flow_state: 'new', stage_id: 'a-new' }, FLOW)?.id).toBe('won');
+    });
+    it('Given an open deal whose anchor is the Won row / When resolved / Then it is never a terminal state', () => {
+        expect(resolveDealStage({ status: 'open', stage_id: 'a-won' }, FLOW)).toBeUndefined();
+    });
+    it('Given flag-off stages without stage_id / When resolved / Then legacy stage_id matching is unchanged', () => {
+        expect(resolveDealStage({ status: 'open', stage_id: 's-qual' }, STAGES)?.id).toBe('s-qual');
+    });
+});

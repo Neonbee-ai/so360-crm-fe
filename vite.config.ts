@@ -55,7 +55,6 @@ export default defineConfig(({ mode, command }) => {
                 react: { singleton: true, requiredVersion: '^19.2.0' },
                 'react-dom': { singleton: true, requiredVersion: '^19.2.0' },
                 'react-router-dom': { singleton: true, requiredVersion: '^7.12.0' },
-                'framer-motion': { singleton: true },
                 '@so360/shell-context': { singleton: true },
                 '@so360/cross-link': { singleton: true },
                 '@so360/design-system': { singleton: true },
@@ -69,6 +68,18 @@ export default defineConfig(({ mode, command }) => {
         minify: 'esbuild',
         cssCodeSplit: false,
         emptyOutDir: false,
+        rollupOptions: {
+            output: {
+                // The federation runtime (importShared / __federation_fn_import) MUST keep its
+                // own chunk. Any vendor manual chunk that imports React through it would
+                // otherwise absorb it, and the exposed ./App would statically import that
+                // whole vendor chunk on every CRM open (Insight: 139 KB -> 9.5 KB br).
+                manualChunks(id: string) {
+                    if (id.includes('__federation_fn_import')) return '__federation_fn_import';
+                    return undefined;
+                },
+            },
+        },
     },
     server: {
         port: 3004,

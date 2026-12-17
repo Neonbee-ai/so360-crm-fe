@@ -34,7 +34,7 @@ import {
   TrendingUp,
   Layers,
 } from 'lucide-react';
-import { Badge, Button, IconButton, Menu, Select, TextField, type BadgeTone } from '@so360/design-system';
+import { Badge, Button, IconButton, Menu, Select, TextField, type BadgeTone, Skeleton } from '@so360/design-system';
 import { useCrmFeatureFlag } from '../../hooks/useCrmFeatureFlag';
 import { ICP_FLAG } from './IcpFitCard';
 import { fitBand, FIT_BAND_LABELS, leadIcpScore, type FitBand } from '../../utils/icpFit';
@@ -340,7 +340,7 @@ const COL_DEFS: ColDef[] = [
       return (
         <div onClick={(e) => e.stopPropagation()} className="flex items-center gap-2">
           {lead.owner?.avatar_url ? (
-            <img
+            <img loading="lazy" width={24} height={24}
               src={lead.owner.avatar_url}
               alt={ownerName}
               className="w-6 h-6 rounded-full object-cover shrink-0"
@@ -1256,7 +1256,7 @@ export function LeadsDataGrid({
               <div
                 key="select"
                 role="gridcell"
-                className={`flex items-center justify-center shrink-0 sticky z-10 ${cellPy} ${
+                className={`flex items-center justify-center shrink-0 sticky z-toolbar ${cellPy} ${
                   isSelected ? 'bg-primary-container' : isHovered ? 'bg-surface-high' : 'bg-bg'
                 }`}
                 style={{ width: col.width, left: colLeftOffsets['select'] }}
@@ -1302,7 +1302,7 @@ export function LeadsDataGrid({
                 canEditCell ? 'cursor-text' : ''
               } ${
                 isSticky
-                  ? `sticky z-10 ${isSelected ? 'bg-primary-container' : isHovered ? 'bg-surface-high' : 'bg-bg'}`
+                  ? `sticky z-toolbar ${isSelected ? 'bg-primary-container' : isHovered ? 'bg-surface-high' : 'bg-bg'}`
                   : ''
               }`}
               style={{
@@ -1334,20 +1334,11 @@ export function LeadsDataGrid({
     );
   };
 
-  if (isLoading) {
+  // Skeleton on the first load only; a refresh (page / sort / filter change) keeps the rows on screen.
+  if (isLoading && leads.length === 0) {
     return (
-      <div className="rounded-xl border border-line bg-surface overflow-hidden">
-        <div className="flex items-center gap-4 px-4 py-3 border-b border-line bg-surface-sunken">
-          <div className="h-4 w-24 bg-line rounded animate-pulse" />
-          <div className="h-4 w-32 bg-line rounded animate-pulse" />
-        </div>
-        {Array.from({ length: 8 }).map((_, i) => (
-          <div key={i} className="flex gap-4 px-4 py-3 border-b border-line">
-            <div className="h-4 w-48 bg-surface-raised rounded animate-pulse" />
-            <div className="h-4 w-36 bg-surface-raised rounded animate-pulse" />
-            <div className="h-4 w-28 bg-surface-raised rounded animate-pulse" />
-          </div>
-        ))}
+      <div data-testid="leads-grid-loading">
+        <Skeleton.Table count={8} columns={3} />
       </div>
     );
   }
@@ -1475,7 +1466,8 @@ export function LeadsDataGrid({
       ) : (
       <div
         ref={containerRef}
-        className="w-full min-w-0 rounded-nb-lg border border-line overflow-x-auto overflow-y-auto bg-bg"
+        className={`w-full min-w-0 rounded-nb-lg border border-line overflow-x-auto overflow-y-auto bg-bg transition-opacity${isLoading ? ' opacity-70' : ''}`}
+        aria-busy={isLoading || undefined}
         style={{ maxHeight: 'calc(100vh - 210px)' }}
         onContextMenu={(e) => e.preventDefault()}
         onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
@@ -1494,7 +1486,7 @@ export function LeadsDataGrid({
           <div
             role="row"
             data-testid="leads-grid-header-row"
-            className="flex sticky top-0 z-toolbar bg-surface border-b border-line"
+            className="flex sticky top-0 z-chrome bg-surface border-b border-line"
             style={{ minWidth: `${totalWidth}px` }}
           >
             {orderedCols.map((col) => {

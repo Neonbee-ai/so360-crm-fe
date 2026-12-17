@@ -107,6 +107,12 @@ describe('Feature: export service', () => {
             expect(lastParams()).toMatchObject({ date_range: 'this_month', start_date: undefined, end_date: undefined });
         });
 
+        it('then the closed outcome (won + lost) is forwarded as-is so the backend filters on it', async () => {
+            await exportService.deals({ status: 'closed' }, 'csv');
+            expect(lastParams()).toMatchObject({ status: 'closed', format: 'csv' });
+            expect(api.getBlob.mock.calls.at(-1)?.[0]).toBe('/deals/export');
+        });
+
         it('then list-only filters are dropped and only DTO fields are sent', async () => {
             await exportService.deals({ owner_id: 'u1', stage_id: 's1', status: 'won', company_name: 'X', lead_id: 'l1' } as any, 'pdf');
             expect(lastParams()).toEqual({

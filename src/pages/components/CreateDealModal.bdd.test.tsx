@@ -148,7 +148,7 @@ describe('CreateDealModal', () => {
 
       render(<CreateDealModal {...defaultProps} />);
 
-      expect(await screen.findByText('Loading employees...')).toBeInTheDocument();
+      expect((await screen.findAllByText('Loading…')).length).toBeGreaterThan(0);
       // The false alarm this whole field was reported for: an in-flight fetch
       // must never read as an empty People Registry.
       expect(screen.queryByText(/No active employees found/)).not.toBeInTheDocument();
@@ -156,7 +156,7 @@ describe('CreateDealModal', () => {
       release([{ id: 'p1', full_name: 'Alan Rep', job_title: 'Growth Manager', department_name: null, status: 'active' }]);
 
       await waitFor(() => {
-        expect(screen.queryByText('Loading employees...')).not.toBeInTheDocument();
+        expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
       });
       expect(screen.getByText('Alan Rep — Growth Manager')).toBeInTheDocument();
     });
@@ -169,7 +169,7 @@ describe('CreateDealModal', () => {
       await waitFor(() => {
         expect(screen.getByText(/No active employees found in People Connect/)).toBeInTheDocument();
       });
-      expect(screen.queryByText('Loading employees...')).not.toBeInTheDocument();
+      expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
     });
 
     it('When Retry is pressed after a failure / Then it reloads and recovers to the populated list', async () => {
@@ -498,6 +498,41 @@ describe('CreateDealModal', () => {
       } finally {
         Object.defineProperty(globalThis.crypto, 'randomUUID', { value: original, configurable: true });
       }
+    });
+  });
+
+  describe('Given Flow mode where settings stages are Flow state codes', () => {
+    it('When the "Qualified" state is picked and the deal is submitted / Then stage_id is the state code "qualified"', async () => {
+      mockGetSettings.mockResolvedValue({
+        deal_stages: [{ id: 'new', name: 'New' }, { id: 'qualified', name: 'Qualified' }, { id: 'won', name: 'Won' }],
+        lead_stages: [], lead_custom_fields: [], deal_custom_fields: [], lead_sources: [], lead_scoring: [], default_owner_id: 'u1',
+        deal_naming: { enabled: false },
+      });
+      render(<CreateDealModal {...defaultProps} />);
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: 'Qualified' })).toBeInTheDocument();
+      });
+      const stageSelect = screen.getByText(/^Stage/).closest('div')?.querySelector('select') as HTMLSelectElement;
+      fireEvent.change(stageSelect, { target: { value: 'Qualified' } });
+      fireEvent.submit(document.querySelector('form')!);
+      await waitFor(() => {
+        expect(mockCreateDeal).toHaveBeenCalledWith(
+          expect.objectContaining({ stage_id: 'qualified' }),
+          expect.objectContaining({ idempotencyKey: expect.any(String) }),
+        );
+      });
+    });
+  });
+
+  describe('Given settings (and the flags they wait for) have not loaded', () => {
+    it('When the modal opens / Then Create is disabled until getSettings resolves', async () => {
+      let release!: (v: any) => void;
+      mockGetSettings.mockReturnValue(new Promise((r) => { release = r; }));
+      render(<CreateDealModal {...defaultProps} />);
+      const submit = screen.getByRole('button', { name: /create deal/i });
+      expect(submit).toBeDisabled();
+      release({ deal_stages: [{ id: 'new', name: 'New' }], deal_custom_fields: [], deal_naming: { enabled: false } });
+      await waitFor(() => expect(screen.getByRole('button', { name: /create deal/i })).not.toBeDisabled());
     });
   });
 });

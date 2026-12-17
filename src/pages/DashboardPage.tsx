@@ -1,15 +1,15 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback } from 'react';
 import { crmService } from '../services/crmService';
 import {
     DollarSign, TrendingUp, Users, CheckCircle2,
     BarChart3, ArrowUpRight, ArrowDownRight, Briefcase,
-    Calendar, Bell, Loader2, ShoppingBag, Package, LayoutDashboard
+    Calendar, Bell, ShoppingBag, Package, LayoutDashboard
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { kpiDrilldownPath, KpiDrilldown, canOpenKpiDrilldown } from '../utils/kpiDrilldown';
 import { CrossLinkChip, DashboardPageTemplate, KpiCard, Card, SegmentedControl, Grid, GridItem, Button, EmptyState, Progress, Skeleton, Badge } from '@so360/design-system';
-import { useBusinessSettings, useShell } from '@so360/shell-context';
+import { useBusinessSettings, useShell, useShellBridge } from '@so360/shell-context';
 import { useCRMFormatters } from '../utils/formatters';
-import REWidgets from '../components/dashboard/REWidgets';
 import { DASHBOARD_REMINDER_FILTERS, serializeTaskListFilters, taskReminderAt } from '../utils/taskListFilters';
 import { onLeadsChanged } from '../utils/leadEvents';
 import { parseStoredTimestamp, dueDateCalendarDay, hasTimeComponent } from '../utils/datetime';
@@ -21,7 +21,9 @@ import {
     layoutRows,
     visibleWidgets,
 } from '../utils/dashboardLayout';
-import LeadLayoutSettingsPanel from './components/LeadLayoutSettingsPanel';
+// Off the initial federated entry: both render only behind a flag / the Customize toggle.
+const REWidgets = lazy(() => import('../components/dashboard/REWidgets'));
+const LeadLayoutSettingsPanel = lazy(() => import('./components/LeadLayoutSettingsPanel'));
 
 /**
  * Derive a reminder's schedule state from its due instant.
@@ -47,6 +49,7 @@ export function reminderState(dueDate: string | null | undefined, now: Date = ne
 
 const DashboardPage = () => {
     const formatters = useCRMFormatters();
+    const navigate = useNavigate();
     const [stats, setStats] = useState<any>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [period, setPeriod] = useState<'yearly' | 'quarterly' | 'monthly' | 'weekly'>('yearly');
@@ -65,6 +68,10 @@ const DashboardPage = () => {
     });
     const { settings } = useBusinessSettings();
     const { isModuleEnabled, isFeatureHidden } = useShell();
+    // KPI drill-down opens the Pipeline board (GET /deals/pipeline needs deals.read).
+    // Once the shell has loaded permissions, a user without deals.read gets plain cards.
+    const shellBridge = useShellBridge() as any;
+    const canDrill = canOpenKpiDrilldown(shellBridge);
     const isDailyStoreEnabled = isModuleEnabled('dailystore');
     const showPipeline = !isFeatureHidden?.('submodule:crm:pipeline');
     const showTasks    = !isFeatureHidden?.('submodule:crm:tasks');
@@ -138,11 +145,7 @@ const DashboardPage = () => {
 
     if (isLoading) {
         return (
-            <div role="status" aria-busy="true" className="w-full space-y-nb-3 p-nb-4">
-                <Skeleton variant="rect" />
-                <Skeleton variant="text" lines={3} />
-                <span className="sr-only">Loading insights...</span>
-            </div>
+            <DashboardPageTemplate module="crm" entity="dashboard" title="Executive Overview" loading />
         );
     }
 
@@ -155,7 +158,9 @@ const DashboardPage = () => {
         );
     }
 
-    const { financials, counts, teamStats, monthlyRevenue, chartLabels, reminders } = stats;
+    const { financials, counts, teamStats, monthlyRevenue, chartLabels, reminders, range } = stats;
+    // KPI cards open the Pipeline board filtered to the deals behind the number, keeping the selected period.
+    const drill = (kpi: KpiDrilldown) => (canDrill ? () => navigate(kpiDrilldownPath(kpi, range)) : undefined);
     const pendingRest = !!stats?.pending;
     const revenueLabels = chartLabels || ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -195,6 +200,7 @@ const DashboardPage = () => {
                     <GridItem span={{ md: 4, lg: 3 }}>
                         <KpiCard
                             label="Deal Revenue"
+                            onClick={drill('revenue')}
                             icon={DollarSign}
                             value={<>{formatCurrency(financials.totalRevenue)}
                                 {financials.accountingRevenue != null ? (
@@ -210,6 +216,7 @@ const DashboardPage = () => {
                     <GridItem span={{ md: 4, lg: 3 }}>
                         <KpiCard
                             label="Pipeline Value"
+                            onClick={drill('pipeline')}
                             icon={TrendingUp}
                             value={<>{formatCurrency(financials.pipelineValue)}
                                 <span className="block mt-1 text-xs font-normal text-fg-muted">{counts.deals} Active Deals · Projected revenue</span></>}
@@ -221,6 +228,7 @@ const DashboardPage = () => {
                     <GridItem span={{ md: 4, lg: 3 }}>
                         <KpiCard
                             label="Win Rate"
+                            onClick={drill('winRate')}
                             icon={BarChart3}
                             value={<>{financials.winRate.toFixed(1)}%
                                 <span className="block mt-1 text-xs font-normal text-fg-muted">AVG Deal Closure</span></>}
@@ -232,6 +240,7 @@ const DashboardPage = () => {
                     <GridItem span={{ md: 4, lg: 3 }}>
                         <KpiCard
                             label="Avg Deal Size"
+                            onClick={drill('avgDealSize')}
                             icon={Briefcase}
                             value={<>{formatCurrency(financials.avgDealSize)}
                                 <span className="block mt-1 text-xs font-normal text-fg-muted">Per closed-won deal</span></>}
@@ -254,7 +263,6 @@ const DashboardPage = () => {
                             Commerce Performance
                         </h2>
                         <Badge tone="primary" size="sm">DailyStore</Badge>
-                        {isCommerceLoading && <Loader2 size={12} className="animate-spin text-fg-muted ml-auto" />}
                     </div>
 
                     <Grid gap="md">
@@ -346,7 +354,7 @@ const DashboardPage = () => {
         re_widgets: (
             <>
             {/* Real-estate widgets — renders nothing unless submodule:crm:re_widgets is on */}
-            <REWidgets />
+            <Suspense fallback={null}><REWidgets range={range} /></Suspense>
             </>
         ),
         reminders: (
@@ -361,7 +369,7 @@ const DashboardPage = () => {
                 </div>
                 <div className="flex gap-4 overflow-x-auto min-w-0 max-w-full pb-4 scrollbar-hide">
                     {pendingRest ? (
-                                <Skeleton variant="text" lines={2} />
+                                <Skeleton.List count={2} />
                             ) : reminders.length > 0 ? reminders.map((task: any) => (
                         <div key={task.id} className="flex-shrink-0 w-72 max-w-full flex flex-col gap-2">
                         <Link
@@ -399,7 +407,7 @@ const DashboardPage = () => {
                             <div className="flex items-center gap-2 mt-auto pt-3 border-t border-line">
                                 <div className="w-5 h-5 rounded-full bg-fg-muted/30 flex items-center justify-center text-xs font-semibold border border-line">
                                     {task.assigned_to?.avatar_url ? (
-                                        <img src={task.assigned_to.avatar_url} className="w-full h-full rounded-full" />
+                                        <img loading="lazy" width={32} height={32} src={task.assigned_to.avatar_url} className="w-full h-full rounded-full" />
                                     ) : task.assigned_to?.full_name?.charAt(0)}
                                 </div>
                                 <span className="text-xs font-bold text-fg-subtle truncate">{task.assigned_to?.full_name}</span>
@@ -471,7 +479,7 @@ const DashboardPage = () => {
                     <p className="text-xs text-fg-muted font-bold mb-4">Revenue leaders</p>
 
                     <div className="divide-y divide-line overflow-y-auto pr-2 custom-scrollbar flex-1">
-                        {pendingRest && <Skeleton variant="text" lines={3} />}
+                        {pendingRest && <Skeleton.List count={3} />}
                         {!pendingRest && teamStats.length === 0 && (
                             <div className="flex flex-col items-center">
                                 <EmptyState
@@ -494,7 +502,7 @@ const DashboardPage = () => {
 
                                 <div className="w-10 h-10 shrink-0 rounded-full bg-fg-muted/30 flex items-center justify-center overflow-hidden border border-line">
                                     {stat.user.avatar_url ? (
-                                        <img src={stat.user.avatar_url} alt={stat.user.full_name} className="w-full h-full object-cover" />
+                                        <img loading="lazy" width={32} height={32} src={stat.user.avatar_url} alt={stat.user.full_name} className="w-full h-full object-cover" />
                                     ) : (
                                         <span className="text-xs font-bold text-fg-subtle">{stat.user.full_name?.charAt(0)}</span>
                                     )}
@@ -538,7 +546,7 @@ const DashboardPage = () => {
                             <div className="border-t border-line pt-4 hover:border-line transition-all shadow-sm">
                                 <div className="flex items-center gap-3 mb-6">
                                     <div className="w-8 h-8 shrink-0 rounded-full bg-fg-muted/30 flex items-center justify-center overflow-hidden">
-                                        {stat.user.avatar_url ? <img src={stat.user.avatar_url} /> : stat.user.full_name.charAt(0)}
+                                        {stat.user.avatar_url ? <img loading="lazy" width={32} height={32} src={stat.user.avatar_url} /> : stat.user.full_name.charAt(0)}
                                     </div>
                                     <div className="flex flex-col min-w-0 break-words">
                                         <span className="text-xs font-bold text-fg">{stat.user.full_name}</span>
@@ -651,15 +659,19 @@ const DashboardPage = () => {
             }
         >
             {customizeEnabled && showCustomize && (
+                <Suspense fallback={null}>
                 <LeadLayoutSettingsPanel
                     title="Customize Dashboard"
                     labels={DASHBOARD_WIDGET_LABELS}
                     sections={layoutRows(dashLayout.layout)}
                     onToggleVisible={dashLayout.toggle}
                     onMove={dashLayout.move}
+                    onUndo={dashLayout.undo}
+                    canUndo={dashLayout.canUndo}
                     onReset={() => { void dashLayout.reset(); }}
                     onClose={() => setShowCustomize(false)}
                 />
+                </Suspense>
             )}
         </DashboardPageTemplate>
     );

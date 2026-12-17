@@ -14,6 +14,7 @@ vi.mock('../services/crmService', () => ({
 
 vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
+  useSearchParams: () => [new URLSearchParams(window.location.search), vi.fn()],
 }));
 
 const mockShellBridge = vi.fn();
@@ -98,13 +99,14 @@ describe('Given PipelinePage', () => {
     render(<PipelinePage />);
     await waitFor(() => screen.getByRole('button', { name: /new deal/i }));
     fireEvent.click(screen.getByRole('button', { name: /new deal/i }));
-    expect(screen.getByTestId('create-deal-modal')).toBeInTheDocument();
+    expect(await screen.findByTestId('create-deal-modal')).toBeInTheDocument();
   });
 
   it('When modal is closed / Then CreateDealModal is removed', async () => {
     render(<PipelinePage />);
     await waitFor(() => screen.getByRole('button', { name: /new deal/i }));
     fireEvent.click(screen.getByRole('button', { name: /new deal/i }));
+    await screen.findByTestId('create-deal-modal');
     fireEvent.click(screen.getByRole('button', { name: /close/i }));
     expect(screen.queryByTestId('create-deal-modal')).not.toBeInTheDocument();
   });

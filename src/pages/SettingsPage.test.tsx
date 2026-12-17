@@ -40,7 +40,7 @@ vi.mock('@so360/design-system', async (importOriginal) => {
 
 vi.mock('@so360/shell-context', () => ({
   useBusinessSettings: () => ({ settings: { base_currency: 'USD', document_language: 'en-US', timezone: 'UTC' } }),
-  useShellBridge: () => ({ isFeatureEnabled: (k: string) => k !== 'submodule:crm:dl_custom_fields', isFeatureHidden: () => false }),
+  useShellBridge: () => ({ isFeatureEnabled: (k: string) => k !== 'submodule:crm:dl_custom_fields' && k !== 'submodule:crm:deal_stages_from_flow', isFeatureHidden: () => false }),
 }));
 
 import SettingsPage from './SettingsPage';
@@ -87,7 +87,7 @@ describe('Given SettingsPage', () => {
   it('When action / Then shows loading spinner initially', () => {
     mockGetSettings.mockReturnValue(new Promise(() => {}));
     render(<SettingsPage />);
-    expect(screen.getByText(/loading settings/i)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/loading/i);
   });
 
   it('When action / Then renders settings page with pipeline tab by default', async () => {

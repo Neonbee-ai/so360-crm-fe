@@ -7,6 +7,8 @@ import {
 import { partnersApi, settingsApi, crmService } from '../services/crmService';
 import { validatePhone } from '../utils/phoneValidation';
 import { toast, Grid, GridItem, Skeleton, type BadgeTone } from '@so360/design-system';
+import { Partner360Panels } from '../components/partner/Partner360Panels';
+import { PanelBoundary } from '../components/common/PanelBoundary';
 import { ClickToCallButton } from '../components/common/ClickToCallButton';
 import { useBusinessSettings, useShell } from '@so360/shell-context';
 import NeuraAiSummaryCard from './components/NeuraAiSummaryCard';
@@ -246,11 +248,7 @@ const PartnerDetailPage = () => {
 
     if (isLoading) {
         return (
-            <div role="status" aria-busy="true" className="w-full space-y-nb-3 p-nb-4">
-                <Skeleton variant="rect" />
-                <Skeleton variant="text" lines={3} />
-                <span className="sr-only">Loading partner...</span>
-            </div>
+            <DetailPageTemplate trail={[{ label: 'Partners', to: '/crm/partners' }]} title="Partner" loading />
         );
     }
 
@@ -583,6 +581,11 @@ const PartnerDetailPage = () => {
                         </>
                     )}
                     {dlCustomFields && !isEditing && <PartnerDlCustomFields corePartnerId={partner?.core_partner_id} />}
+                    {/* 360 last, so the partner's own details keep the top of the tab. */}
+                    {/* Wrapped: a panel failure must not blank the record. */}
+                    <PanelBoundary name="partner-360">
+                        <Partner360Panels partnerId={id} />
+                    </PanelBoundary>
                 </div>
             )}
 
@@ -622,7 +625,7 @@ const PartnerDetailPage = () => {
                             </Card>
                         </>
                     ) : (
-                        <div role="status" aria-busy="true" className="w-full space-y-nb-3 p-nb-4"><Skeleton variant="rect" /><Skeleton variant="text" lines={3} /><span className="sr-only">Loading deals...</span></div>
+                        <div role="status" aria-busy="true" className="w-full"><span className="sr-only">Loading deals...</span><Skeleton.Fields count={6} /></div>
                     )}
                 </div>
             )}
@@ -688,7 +691,7 @@ const PartnerDetailPage = () => {
                             </Card>
                         </>
                     ) : (
-                        <div role="status" aria-busy="true" className="w-full space-y-nb-3 p-nb-4"><Skeleton variant="rect" /><Skeleton variant="text" lines={3} /><span className="sr-only">Loading royalties...</span></div>
+                        <div role="status" aria-busy="true" className="w-full"><span className="sr-only">Loading royalties...</span><Skeleton.Fields count={6} /></div>
                     )}
                 </div>
             )}

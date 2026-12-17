@@ -118,6 +118,8 @@ export interface FlowState {
     is_terminal: boolean;
     /** Optional stage type from settings; the name is the fallback. */
     type?: 'OPEN' | 'WON' | 'LOST';
+    /** Configured win probability of the Settings stage, 0-100; null / absent = not set. */
+    probability?: number | null;
     deals?: Deal[];
 }
 
@@ -154,7 +156,7 @@ export interface Deal {
     fulfillment_status?: 'pending' | 'in_transit' | 'out_for_delivery' | 'delivered' | 'failed' | null;
 }
 
-export type ActivityType = 'CALL' | 'MEETING' | 'EMAIL' | 'NOTE' | 'STATUS_CHANGE' | 'STAGE_CHANGE' | 'OWNER_CHANGE' | 'PROFILE_UPDATE' | 'TASK';
+export type ActivityType = 'CALL' | 'MEETING' | 'EMAIL' | 'NOTE' | 'ENQUIRY' | 'STATUS_CHANGE' | 'STAGE_CHANGE' | 'OWNER_CHANGE' | 'PROFILE_UPDATE' | 'TASK';
 
 export interface Activity {
     id: string;
@@ -162,6 +164,8 @@ export interface Activity {
     notes: string;
     date: string;
     follow_up_date?: string;
+    /** Structured context (StoreFront enquiry: submission_id, form_id, source_type, product). */
+    metadata?: Record<string, any> | null;
     author: User;
     created_at: string;
 }
@@ -301,7 +305,7 @@ export const DEFAULT_DEAL_NAMING_CONFIG: DealNamingConfig = {
 };
 
 export interface CRMSettings {
-    deal_stages: { id: string; name: string; type: 'OPEN' | 'WON' | 'LOST'; /** Win probability 0-100, null = not set. */ probability?: number | null }[];
+    deal_stages: { id: string; name: string; type: 'OPEN' | 'WON' | 'LOST'; /** Win probability 0-100, null = not set. */ probability?: number | null; /** pipeline_stages anchor row for a Flow state (Flow mode only; null = none). */ stage_id?: string | null; color?: string }[];
     lead_stages: { id: string; name: string }[];
     default_owner_id: string;
     lead_sources: { id: string; name: string; archived: boolean }[];
@@ -321,6 +325,11 @@ export interface DealFilters {
     owner_id?: string;
     lead_id?: string;
     company_name?: string;
+    /** Outcome: open = not won/lost; closed = won + lost. Used by dashboard KPI drill-down. */
+    status?: 'open' | 'won' | 'lost' | 'closed';
+    /** ISO close-date window for won / lost / closed outcomes. */
+    closed_from?: string;
+    closed_to?: string;
 }
 
 // Quote Types
@@ -344,6 +353,90 @@ export interface QuoteLine {
     discount_percent?: number;
     tax_rate?: number;
     line_total?: number;
+    /** 'freight' lines carry the lane/measure fields below (crm migration 2026121000). */
+    line_kind?: QuoteLineKind;
+    charge_type_code?: string | null;
+    origin_label?: string | null;
+    destination_label?: string | null;
+    origin_zone_id?: string | null;
+    destination_zone_id?: string | null;
+    shipping_method?: FreightShippingMethod | null;
+    pieces?: number | null;
+    weight_kg?: number | null;
+    volume_cbm?: number | null;
+    chargeable_weight_kg?: number | null;
+    rate_card_id?: string | null;
+    rating_snapshot?: Record<string, unknown> | null;
+    rated_at?: string | null;
+    rate_overridden?: boolean;
+}
+
+export type QuoteLineKind = 'item' | 'freight';
+
+export type FreightShippingMethod =
+    | 'express_courier' | 'air_freight' | 'sea_freight_fcl' | 'sea_freight_lcl' | 'road_freight'
+    | 'rail_freight' | 'same_day' | 'last_mile' | 'intermodal' | 'cargo_charter';
+
+export type ContractStatus = 'draft' | 'pending_signature' | 'signed' | 'active' | 'expired' | 'terminated' | 'cancelled';
+export type ContractVolumeUnit = 'shipments' | 'kg' | 'tonnes' | 'cbm' | 'pallets' | 'teu';
+export type ContractCommitmentPeriod = 'monthly' | 'quarterly' | 'annual' | 'term';
+export type ContractBillingMode = 'per_shipment' | 'consolidated';
+export type ContractBillingCycle = 'weekly' | 'fortnightly' | 'monthly';
+
+export interface CrmContract {
+    id: string;
+    contract_number: string;
+    title: string;
+    customer_id: string;
+    customer_name?: string | null;
+    deal_id?: string | null;
+    quote_id?: string | null;
+    owner_person_id?: string | null;
+    owner_name?: string | null;
+    status: ContractStatus;
+    valid_from: string;
+    valid_to: string;
+    currency: string;
+    committed_volume?: number | null;
+    committed_volume_unit?: ContractVolumeUnit | null;
+    commitment_period?: ContractCommitmentPeriod | null;
+    billing_mode: ContractBillingMode;
+    billing_cycle: ContractBillingCycle;
+    payment_terms?: string | null;
+    rate_card_id?: string | null;
+    sign_request_id?: string | null;
+    sign_synced_at?: string | null;
+    sign_status_note?: string | null;
+    signed_offline?: boolean;
+    offline_reason?: string | null;
+    signed_at?: string | null;
+    activated_at?: string | null;
+    terminated_at?: string | null;
+    termination_reason?: string | null;
+    terms?: string | null;
+    notes?: string | null;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface CrmContractInput {
+    title: string;
+    customer_id: string;
+    deal_id?: string;
+    quote_id?: string;
+    valid_from: string;
+    valid_to: string;
+    currency: string;
+    committed_volume?: number;
+    committed_volume_unit?: ContractVolumeUnit;
+    commitment_period?: ContractCommitmentPeriod;
+    billing_mode: ContractBillingMode;
+    billing_cycle: ContractBillingCycle;
+    payment_terms?: string;
+    rate_card_id?: string;
+    owner_person_id?: string;
+    terms?: string;
+    notes?: string;
 }
 
 // Inventory item types — used by ProductPickerModal

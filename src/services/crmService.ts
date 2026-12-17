@@ -1,10 +1,11 @@
-import { Deal, Activity, Task, Note, CustomFieldDefinition, User, Attachment, ActivityType, Lead, DealFilters, CRMSettings, InventoryItem, SalesRep, LeadProduct, DealProduct, LeadScoringRule, ScoreCategory, Stakeholder, StakeholderActivitySummary, Meeting, MeetingProviderAvailability, DealNamingConfig, DEFAULT_DEAL_NAMING_CONFIG, UpNextTask } from '../types/crm';
+import { QuoteLine, Deal, Activity, Task, Note, CustomFieldDefinition, User, Attachment, ActivityType, Lead, DealFilters, CRMSettings, InventoryItem, SalesRep, LeadProduct, DealProduct, LeadScoringRule, ScoreCategory, Stakeholder, StakeholderActivitySummary, Meeting, MeetingProviderAvailability, DealNamingConfig, DEFAULT_DEAL_NAMING_CONFIG, UpNextTask } from '../types/crm';
 import { DASHBOARD_REMINDER_FILTERS, DASHBOARD_REMINDER_LIMIT, DEFAULT_TASK_FILTERS, toTaskListApiParams } from '../utils/taskListFilters';
 import { createRequestCache } from './requestCache';
 import { notifyQuotaExceeded } from './quotaExceeded';
 import { plainErrorText } from '../utils/apiErrorMessage';
 import { isUuid } from '../utils/fieldPresentation';
-import { planAllows, PLAN_FLAGS } from './planGate';
+import { planAllows, planFlagOn, planFlagsLoaded, whenPlanFlagsLoaded, PLAN_FLAGS, DEAL_STAGES_FROM_FLOW_FLAG } from './planGate';
+import type { ProjectTemplateOption } from '../utils/dealProductPlan';
 
 // Lead/Deal detail pages and the dashboard each fetch CRM settings (8 parallel
 // requests) and the user list on mount. Both are org-static within a session,
@@ -238,6 +239,11 @@ const mapLeadFromApi = (apiLead: any): Lead => {
     };
 };
 
+// GETs abort after this long instead of hanging forever.
+const GET_TIMEOUT_MS = 30_000;
+// Reports / exports / analytics legitimately take longer: no client-side timeout for them.
+const SLOW_GET_PATH = /\/(reports?|export|analytics)(\/|\?|$)/;
+
 // API Client Helper
 class ApiClient {
     private baseURL: string;
@@ -284,9 +290,28 @@ class ApiClient {
 
     private async request<T>(
         endpoint: string,
-        options: RequestInit = {}
+        options: RequestInit = {},
+        timeoutMs?: number
     ): Promise<T> {
         const url = `${this.baseURL}${endpoint}`;
+        // Optional timeout (GETs only): aborts the fetch, and also follows a caller-supplied signal.
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let timedOut = false;
+        let detach: (() => void) | undefined;
+        if (timeoutMs) {
+            const controller = new AbortController();
+            const outer = options.signal;
+            if (outer) {
+                if (outer.aborted) controller.abort();
+                else {
+                    const onAbort = () => controller.abort();
+                    outer.addEventListener('abort', onAbort, { once: true });
+                    detach = () => outer.removeEventListener('abort', onAbort);
+                }
+            }
+            timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
+            options = { ...options, signal: controller.signal };
+        }
         const headers: HeadersInit = {
             'Content-Type': 'application/json',
             'X-Tenant-Id': this.tenantId,
@@ -345,12 +370,23 @@ class ApiClient {
                 throw new Error(`Invalid JSON response from API: ${text.substring(0, 100)}...`);
             }
         } catch (error) {
-            console.error(`API request failed: ${endpoint}`, error);
+            if (timedOut) {
+                const timeoutError = new Error(`Request timed out: ${endpoint}`);
+                console.error(`API request failed: ${endpoint}`, timeoutError);
+                throw timeoutError;
+            }
+            // A caller-initiated abort (superseded request) is not a failure worth logging.
+            if (!(error instanceof DOMException && error.name === 'AbortError')) {
+                console.error(`API request failed: ${endpoint}`, error);
+            }
             throw error;
+        } finally {
+            if (timer) clearTimeout(timer);
+            detach?.();
         }
     }
 
-    async get<T>(endpoint: string, params?: Record<string, any>): Promise<T> {
+    async get<T>(endpoint: string, params?: Record<string, any>, opts?: { signal?: AbortSignal }): Promise<T> {
         const queryString = params
             ? '?' + new URLSearchParams(
                 Object.entries(params).reduce((acc, [key, value]) => {
@@ -363,7 +399,8 @@ class ApiClient {
             : '';
         return this.request<T>(`${endpoint}${queryString}`, {
             method: 'GET',
-        });
+            ...(opts?.signal ? { signal: opts.signal } : {}),
+        }, SLOW_GET_PATH.test(endpoint) ? undefined : GET_TIMEOUT_MS);
     }
 
     /**
@@ -409,11 +446,14 @@ class ApiClient {
         return { data: data as T, total: Number.isNaN(parsedTotal) ? null : parsedTotal };
     }
 
-    async post<T>(endpoint: string, data: any, options?: { headers?: Record<string, string> }): Promise<T> {
+    async post<T>(endpoint: string, data: any, optionsOrHeaders?: { headers?: Record<string, string> } | Record<string, string>): Promise<T> {
+        const extra = optionsOrHeaders && typeof (optionsOrHeaders as any).headers === 'object'
+            ? (optionsOrHeaders as { headers: Record<string, string> }).headers
+            : (optionsOrHeaders as Record<string, string> | undefined);
         return this.request<T>(endpoint, {
             method: 'POST',
             body: JSON.stringify(data),
-            ...(options?.headers ? { headers: options.headers } : {}),
+            ...(extra ? { headers: extra } : {}),
         });
     }
 
@@ -885,8 +925,8 @@ export const dealsApi = {
     /**
      * GET /deals/pipeline - Get deals grouped by stage for Kanban pipeline
      */
-    getPipeline: async (params?: DealFilters): Promise<PipelineResponse> => {
-        const data = await apiClient.get<any>('/deals/pipeline', params as any);
+    getPipeline: async (params?: DealFilters, signal?: AbortSignal): Promise<PipelineResponse> => {
+        const data = await apiClient.get<any>('/deals/pipeline', params as any, signal ? { signal } : undefined);
         // Handle both array-of-stages and object-with-stages-property formats
         const stagesArray = Array.isArray(data) ? data : (data.stages || []);
 
@@ -1151,6 +1191,8 @@ export interface EntityTimelineEvent {
     group_key: string;
     /** G8 Client 360: normalized interaction type (call, whatsapp, email, meeting, task, note, document, booking, …). */
     type?: string;
+    /** ENQUIRY events: product / page context (product_name, sku, variant_name, page_url, source, ...); StoreFront checkout notes: order_id / order_number (source storefront_checkout). */
+    metadata?: Record<string, string>;
 }
 
 export interface EntityTimelineSummary {
@@ -1412,17 +1454,24 @@ export const settingsApi = {
     },
 
     sourceTypes: {
+        // Fetched by three lead components; coalesced + short TTL, cleared on edits.
         getAll: async () => {
-            return apiClient.get<any[]>('/settings/source-types');
+            return orgStaticCache.run(`source-types|${apiClient.getOrgId()}`, () => apiClient.get<any[]>('/settings/source-types'));
         },
         create: async (data: { label: string; value: string; sort_order?: number }) => {
-            return apiClient.post<any>('/settings/source-types', data);
+            const r = await apiClient.post<any>('/settings/source-types', data);
+            orgStaticCache.invalidate('source-types|');
+            return r;
         },
         update: async (id: string, data: { label?: string; is_active?: boolean; sort_order?: number }) => {
-            return apiClient.patch<any>(`/settings/source-types/${id}`, data);
+            const r = await apiClient.patch<any>(`/settings/source-types/${id}`, data);
+            orgStaticCache.invalidate('source-types|');
+            return r;
         },
         delete: async (id: string) => {
-            return apiClient.delete<any>(`/settings/source-types/${id}`);
+            const r = await apiClient.delete<any>(`/settings/source-types/${id}`);
+            orgStaticCache.invalidate('source-types|');
+            return r;
         },
     },
 
@@ -1480,13 +1529,17 @@ export const partnersApi = {
         return apiClient.get<any[]>('/partners', params);
     },
     create: async (data: any) => {
-        return apiClient.post<any>('/partners', data);
+        const r = await apiClient.post<any>('/partners', data);
+        orgStaticCache.invalidate('partners|');
+        return r;
     },
     getOne: async (id: string) => {
         return apiClient.get<any>(`/partners/${id}`);
     },
     update: async (id: string, data: any) => {
-        return apiClient.patch<any>(`/partners/${id}`, data);
+        const r = await apiClient.patch<any>(`/partners/${id}`, data);
+        orgStaticCache.invalidate('partners|');
+        return r;
     },
     /**
      * Core partner master row (custom_fields + custom_fields_version). A CRM
@@ -1558,10 +1611,11 @@ export const documentsApi = {
     // Single-step DMS upload — pushes the file straight to the CRM BE, which
     // streams it into the Document Management Service and creates the documents
     // row (carrying dms_document_id) in one round-trip.
-    upload: async (file: File, entity: { lead_id?: string; deal_id?: string }): Promise<Attachment> => {
+    upload: async (file: File, entity: { lead_id?: string; deal_id?: string; contract_id?: string }): Promise<Attachment> => {
         const doc = await apiClient.uploadMultipart<any>('/documents/upload', file, {
             lead_id: entity.lead_id,
             deal_id: entity.deal_id,
+            contract_id: entity.contract_id,
         });
         return mapDocumentFromApi(doc);
     },
@@ -1704,11 +1758,24 @@ function buildDashboardStats(periodStats: any, performanceStats: any, reminderLi
         teamStats,
         monthlyRevenue: periodStats.chartData.values,
         chartLabels: periodStats.chartData.labels,
-        reminders
+        reminders,
+        // The exact window the KPIs were computed over (KPI drill-down links).
+        ...(periodStats.range ? { range: periodStats.range } : {}),
     };
 }
 
 export const crmService = {
+    // Partner 360 — deals and commissions, composed by crm-be (ids only).
+    getPartner360: async <T = any>(partnerId: string): Promise<T> => {
+        return apiClient.get<T>(`/partners/${partnerId}/360`);
+    },
+
+    // Customer 360 — one call that composes the customer from every module
+    // that owns a slice of it (crm-be composes; ids only, no copies).
+    getCustomer360: async <T = any>(customerId: string): Promise<T> => {
+        return apiClient.get<T>(`/customers/${customerId}/360`);
+    },
+
     getDailystoreStores: async (): Promise<Array<{ id: string; name: string; store_code?: string; status?: string }>> => {
         return dailystoreClient.get<Array<{ id: string; name: string; store_code?: string; status?: string }>>('/v1/dailystore/stores');
     },
@@ -1939,7 +2006,8 @@ export const crmService = {
     },
 
     getPartners: async (): Promise<Lead[]> => {
-        return partnersApi.getAll({ take: 200 }) as any;
+        // Fetched by several lead components: coalesce, 10s TTL, cleared on partner create/update.
+        return orgStaticCache.run(`partners|${apiClient.getOrgId()}`, () => partnersApi.getAll({ take: 200 }) as Promise<any>, 10_000) as any;
     },
 
     // Deals
@@ -1981,15 +2049,17 @@ export const crmService = {
         await dealsApi.update(id, { target_state: stage });
     },
 
-    getPipeline: async (filters?: DealFilters): Promise<PipelineResponse> => {
+    getPipeline: async (filters?: DealFilters, signal?: AbortSignal): Promise<PipelineResponse> => {
         try {
             // Priority 1: Try the specialized pipeline endpoint
-            const pipelineData = await dealsApi.getPipeline(filters);
+            const pipelineData = await dealsApi.getPipeline(filters, signal);
             if (pipelineData.stages && pipelineData.stages.length > 0) {
                 return pipelineData;
             }
             throw new Error('Pipeline endpoint returned no stages');
         } catch (error) {
+            // A superseded request was cancelled: do not start the fallback fetches.
+            if (signal?.aborted) throw error;
             console.warn('Specialized /deals/pipeline failed, falling back to manual merge:', error);
 
             // Priority 2: Fallback to manual merge of stages and deals
@@ -2004,7 +2074,7 @@ export const crmService = {
                         id: stage.id,
                         name: stage.name,
                         order: 0,
-                        deals: allDeals.filter(d => d.stage_id === stage.id || d.stage === stage.name)
+                        deals: allDeals.filter(d => d.stage_id === stage.id || d.stage === stage.name || (d as any).current_flow_state === stage.id)
                     }))
                 };
             } catch (fallbackError) {
@@ -2119,10 +2189,17 @@ export const crmService = {
 
     // Settings
     getSettings: async (): Promise<CRMSettings> => {
-      return orgStaticCache.run(`settings|${apiClient.getOrgId()}`, async () => {
+      // Wait for the Shell flags so the stage source (Flow codes vs legacy
+      // pipeline_stages ids) is decided from loaded flags, not a load race.
+      // Only yield when flags are still loading: an unconditional await would
+      // reorder this call behind sibling requests (e.g. getPipeline fallback).
+      if (!planFlagsLoaded()) await whenPlanFlagsLoaded();
+      const flowStages = planFlagOn(DEAL_STAGES_FROM_FLOW_FLAG);
+      return orgStaticCache.run(`settings|${apiClient.getOrgId()}|${flowStages ? 'flow' : 'legacy'}`, async () => {
         try {
             const [stagesResult, leadStagesResult, leadFieldsResult, dealFieldsResult, partnerFieldsResult, sourceTypesResult, scoringRulesResult, scoreCategoriesResult, dealNamingResult] = await Promise.allSettled([
-                apiClient.get<any[]>('/settings/pipeline-stages'),
+                // Flag on: Flow states (id = state code, never a pipeline_stages UUID).
+                apiClient.get<any[]>(flowStages ? '/settings/deal-stages' : '/settings/pipeline-stages'),
                 apiClient.get<any[]>('/settings/lead-stages'),
                 apiClient.get<any[]>('/settings/custom-fields?entity_type=LEAD'),
                 apiClient.get<any[]>('/settings/custom-fields?entity_type=DEAL'),
@@ -2153,6 +2230,7 @@ export const crmService = {
                     id: s.id,
                     name: s.name,
                     probability: s.probability ?? null,
+                    ...(flowStages ? { stage_id: s.stage_id ?? null, color: s.color } : {}),
                     type: s.type || (['Won', 'Closed Won'].includes(s.name) ? 'WON' : ['Lost', 'Closed Lost'].includes(s.name) ? 'LOST' : 'OPEN')
                 })),
                 lead_stages: leadStages.map(s => ({ id: s.id, name: s.name })),
@@ -2210,8 +2288,8 @@ export const crmService = {
         // written here — they are owned by the Flow module and surfaced read-only.
         const failures: string[] = [];
 
-        // 1. Pipeline (Deal) Stages
-        try {
+        // 1. Pipeline (Deal) Stages — owned by Flow when the flag is on: no writes.
+        if (!planFlagOn(DEAL_STAGES_FROM_FLOW_FLAG)) try {
             const currentStages = await apiClient.get<any[]>('/settings/pipeline-stages');
             const newStages = settings.deal_stages;
 
@@ -2581,9 +2659,23 @@ export const crmService = {
         await apiClient.patch(`/deals/${dealId}/unlink-project`, {});
     },
 
-    async createProjectFromDeal(dealId: string): Promise<{ id: string }> {
+    async createProjectFromDeal(dealId: string, opts?: { plan_from_products?: 'tasks' | 'none'; template_id?: string }): Promise<{ id: string }> {
         console.log('Orchestrating project creation from deal:', dealId);
-        return apiClient.post<{ id: string }>(`/deals/${dealId}/create-project`, {});
+        // Pulse b1512967 / 202244cb: forwarded only when the caller chose them.
+        const body = {
+            ...(opts?.plan_from_products && { plan_from_products: opts.plan_from_products }),
+            ...(opts?.template_id && { template_id: opts.template_id }),
+        };
+        return apiClient.post<{ id: string }>(`/deals/${dealId}/create-project`, body);
+    },
+
+    /**
+     * Projects' template list (projects-be GET /project-templates), the same
+     * list New Project's picker shows. Pulse 202244cb.
+     */
+    async getProjectTemplates(): Promise<ProjectTemplateOption[]> {
+        const result = await projectsClient.get<any>('/project-templates');
+        return Array.isArray(result) ? result : Array.isArray(result?.data) ? result.data : [];
     },
 
     async getProjects(): Promise<any[]> {
@@ -2726,8 +2818,18 @@ export const crmService = {
          * an array — even an empty one — is taken as the caller's own line set.
          */
         lines?: { item_id?: string; description: string; quantity: number; unit_price: number; discount_percent?: number; tax_rate?: number }[];
-    }): Promise<any> {
-        return apiClient.post<any>('/quotes', data);
+    }, options: {
+        /**
+         * Sent as Idempotency-Key: crm-be returns the quote already created for
+         * this key instead of a duplicate (Pulse 3f510e56). One key per form session.
+         */
+        idempotencyKey?: string;
+    } = {}): Promise<any> {
+        return apiClient.post<any>(
+            '/quotes',
+            data,
+            options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : undefined,
+        );
     },
 
     async updateQuote(quoteId: string, data: {
@@ -2740,7 +2842,7 @@ export const crmService = {
         incoterm?: string;
         customer_reference?: string;
         valid_until?: string;
-        lines?: { item_id?: string; description: string; quantity: number; unit_price: number; discount_percent?: number; tax_rate?: number }[];
+        lines?: (Partial<QuoteLine> & { item_id?: string; description: string; quantity: number; unit_price: number; discount_percent?: number; tax_rate?: number })[];
     }): Promise<any> {
         return apiClient.patch<any>(`/quotes/${quoteId}`, data);
     },
@@ -2996,6 +3098,18 @@ export const crmService = {
         hold_hours?: number;
     }): Promise<LeadProduct> => {
         return apiClient.post<LeadProduct>(`/leads/${leadId}/products`, data);
+    },
+
+    /**
+     * Pulse b1512967: create a new inventory item from a lead (inline, no trip to
+     * Inventory). crm-be POST /leads/:leadId/products/new-item creates the item
+     * AND attaches it to the lead; returns the lead product line plus
+     * `item: { id, sku, task_mode }`. The caller must not add it again.
+     */
+    createLeadItem: async (leadId: string, data: {
+        item_name: string; item_sku?: string; unit_price: number; unit: string; task_mode: 'per_line' | 'per_unit';
+    }): Promise<LeadProduct> => {
+        return apiClient.post<LeadProduct>(`/leads/${leadId}/products/new-item`, data);
     },
 
     updateLeadProduct: async (leadId: string, productId: string, data: {

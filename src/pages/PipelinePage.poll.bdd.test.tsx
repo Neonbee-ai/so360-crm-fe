@@ -16,6 +16,7 @@ vi.mock('../services/crmService', () => ({
 
 vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
+  useSearchParams: () => [new URLSearchParams(window.location.search), vi.fn()],
 }));
 
 vi.mock('@so360/shell-context', () => ({

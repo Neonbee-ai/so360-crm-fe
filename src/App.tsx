@@ -63,11 +63,7 @@ const CrmShellInitializer = ({ children }: { children: React.ReactNode }) => {
 
     if (!isSynced) {
         return (
-            <div role="status" aria-busy="true" className="w-full space-y-nb-3 p-nb-4">
-                <Skeleton variant="rect" />
-                <Skeleton variant="text" lines={3} />
-                <span className="sr-only">Connecting to shell context...</span>
-            </div>
+            <div role="status" aria-busy="true" className="w-full"><span className="sr-only">Connecting to shell context...</span><Skeleton.Page template="list" /></div>
         );
     }
 
@@ -169,28 +165,41 @@ const PermissionGuard = ({ permission, children }: { permission: string | string
     );
 };
 
-// Landing pages are eager: a lazy chunk adds a download round trip before the page's first API call.
-import DashboardPage from './pages/DashboardPage';
-import LeadsPage from './pages/LeadsPage';
-import PipelinePage from './pages/PipelinePage';
-
-// Lazy load the remaining pages for performance
+// Landing pages are lazy too, but their chunk download starts at module eval
+// (preloadRouteChunk below), so a deep link pays no extra round trip.
+const loadDashboardPage = () => import('./pages/DashboardPage');
+const loadCustomer360Page = () => import('./pages/Customer360Page');
+const loadLeadsPage = () => import('./pages/LeadsPage');
+const loadPipelinePage = () => import('./pages/PipelinePage');
 const loadLeadDetailPage = () => import('./pages/LeadDetailPage');
 const loadDealDetailPage = () => import('./pages/DealDetailPage');
+const DashboardPage = lazy(loadDashboardPage);
+const Customer360Page = lazy(loadCustomer360Page);
+const LeadsPage = lazy(loadLeadsPage);
+const EnquiryReconcilePage = lazy(() => import('./pages/EnquiryReconcilePage'));
+const PipelinePage = lazy(loadPipelinePage);
 const LeadDetailPage = lazy(loadLeadDetailPage);
 const DealDetailPage = lazy(loadDealDetailPage);
 
-// Deep links to a detail page download its chunk while the Shell context syncs.
+// Deep links download their page chunk while the Shell context syncs.
+export const ROUTE_PRELOADS = [
+    { pattern: /\/(dashboard|crm)\/?$/, load: loadDashboardPage },
+    { pattern: /\/customers\/[^/]+\/360\/?$/, load: loadCustomer360Page },
+    { pattern: /\/leads\/?$/, load: loadLeadsPage },
+    { pattern: /\/pipeline\/?$/, load: loadPipelinePage },
+    { pattern: /\/leads\/[^/]+\/?$/, load: loadLeadDetailPage },
+    { pattern: /\/deals?\/[^/]+\/?$/, load: loadDealDetailPage },
+];
 if (typeof window !== 'undefined') {
-    preloadRouteChunk(window.location.pathname, [
-        { pattern: /\/leads\/[^/]+\/?$/, load: loadLeadDetailPage },
-        { pattern: /\/deals?\/[^/]+\/?$/, load: loadDealDetailPage },
-    ]);
+    preloadRouteChunk(window.location.pathname, ROUTE_PRELOADS);
 }
 const TasksPage = lazy(() => import('./pages/TasksPage'));
 const TaskDetailPage = lazy(() => import('./pages/TaskDetailPage'));
 const QuotesPage = lazy(() => import('./pages/QuotesPage'));
 const QuoteDetailPage = lazy(() => import('./pages/QuoteDetailPage'));
+const ContractsPage = lazy(() => import('./pages/ContractsPage'));
+const ContractDetailPage = lazy(() => import('./pages/ContractDetailPage'));
+const ContractFormPage = lazy(() => import('./pages/ContractFormPage'));
 const CustomersPage = lazy(() => import('./pages/CustomersPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const EstimatorSettingsPage = lazy(() => import('./pages/EstimatorSettingsPage'));
@@ -232,7 +241,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
             <PortalProvider container={crmPortalRoot()}>
                 <div className="min-h-full bg-bg text-fg">
                     <main className="w-full">
-                        <Suspense fallback={<div role="status" aria-busy="true" className="w-full space-y-nb-3 p-nb-4"><Skeleton variant="rect" /><Skeleton variant="text" lines={3} /><span className="sr-only">Loading module...</span></div>}>
+                        <Suspense fallback={<div role="status" aria-busy="true" className="w-full"><span className="sr-only">Loading module...</span><Skeleton.Page template="list" /></div>}>
                             {children}
                         </Suspense>
                     </main>
@@ -252,11 +261,13 @@ const App = () => {
                     <Route path="/" element={<Navigate to="dashboard" replace />} />
                     <Route path="dashboard" element={<PermissionGuard permission='crm.dashboard.view'><DashboardPage /></PermissionGuard>} />
                     <Route path="leads" element={<PermissionGuard permission='leads.read'><FlagGuard flagKey="submodule:crm:leads"><LeadsPage /></FlagGuard></PermissionGuard>} />
+                    <Route path="enquiries/reconcile" element={<PermissionGuard permission='crm.enquiries.reconcile'><FlagGuard flagKey="action:crm:enquiry_reconcile"><EnquiryReconcilePage /></FlagGuard></PermissionGuard>} />
                     <Route path="leads/:id" element={<PermissionGuard permission='leads.read'><FlagGuard flagKey="submodule:crm:leads"><LeadDetailPage /></FlagGuard></PermissionGuard>} />
                     <Route path="partners" element={<PermissionGuard permission={['companies.read', 'partners.manage']}><FlagGuard flagKey="submodule:crm:partners"><PartnersPage /></FlagGuard></PermissionGuard>} />
                     <Route path="partners/:id" element={<PermissionGuard permission={['companies.read', 'partners.manage']}><FlagGuard flagKey="submodule:crm:partners"><PartnerDetailPage /></FlagGuard></PermissionGuard>} />
                     <Route path="customers" element={<PermissionGuard permission={['companies.read', 'contacts.read']}><CustomersPage /></PermissionGuard>} />
                     <Route path="customers/:id" element={<PermissionGuard permission={['companies.read', 'contacts.read']}><LeadDetailPage /></PermissionGuard>} />
+                    <Route path="customers/:id/360" element={<PermissionGuard permission={['leads.read', 'companies.read', 'contacts.read']}><Customer360Page /></PermissionGuard>} />
                     <Route path="pipeline" element={<PermissionGuard permission='deals.read'><FlagGuard flagKey="submodule:crm:pipeline"><PipelinePage /></FlagGuard></PermissionGuard>} />
                     <Route path="deal/:id" element={<PermissionGuard permission='deals.read'><FlagGuard flagKey="submodule:crm:pipeline"><DealDetailPage /></FlagGuard></PermissionGuard>} />
                     {/* Plural aliases: /crm/deals and /crm/deals/:id are the REST-style URLs users and links expect */}
@@ -266,6 +277,10 @@ const App = () => {
                     <Route path="tasks/:id" element={<PermissionGuard permission='crm_tasks.read'><FlagGuard flagKey="submodule:crm:tasks"><TaskDetailPage /></FlagGuard></PermissionGuard>} />
                     <Route path="quotes" element={<PermissionGuard permission='quotes.read'><FlagGuard flagKey="submodule:crm:quotes"><QuotesPage /></FlagGuard></PermissionGuard>} />
                     <Route path="quotes/:id" element={<PermissionGuard permission='quotes.read'><FlagGuard flagKey="submodule:crm:quotes"><QuoteDetailPage /></FlagGuard></PermissionGuard>} />
+                    <Route path="contracts" element={<PermissionGuard permission='contracts.read'><FlagGuard flagKey="submodule:crm:contracts"><ContractsPage /></FlagGuard></PermissionGuard>} />
+                    <Route path="contracts/new" element={<PermissionGuard permission='contracts.create'><FlagGuard flagKey="submodule:crm:contracts"><ContractFormPage /></FlagGuard></PermissionGuard>} />
+                    <Route path="contracts/:id" element={<PermissionGuard permission='contracts.read'><FlagGuard flagKey="submodule:crm:contracts"><ContractDetailPage /></FlagGuard></PermissionGuard>} />
+                    <Route path="contracts/:id/edit" element={<PermissionGuard permission='contracts.update'><FlagGuard flagKey="submodule:crm:contracts"><ContractFormPage /></FlagGuard></PermissionGuard>} />
                     <Route path="settings" element={<PermissionGuard permission='crm_settings.read'><SettingsRoute /></PermissionGuard>} />
                     <Route path="settings/estimator" element={<PermissionGuard permission='crm_settings.read'><FlagGuard flagKey="submodule:crm:proposal_estimator"><EstimatorSettingsPage /></FlagGuard></PermissionGuard>} />
                     <Route path="settings/icps" element={<PermissionGuard permission='linkedin_sync.read'><FlagGuard flagKey="submodule:crm:icp_manager"><IcpListPage /></FlagGuard></PermissionGuard>} />

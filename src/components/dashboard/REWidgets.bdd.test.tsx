@@ -226,6 +226,34 @@ describe('Given a shell that throws while rendering the widgets', () => {
     });
 });
 
+describe('Given the Top agents win % (Pulse 04f835e6)', () => {
+    beforeEach(() => { flags.on.add(FLAG); });
+
+    it('When an agent has won deals but 0% lead conversion / Then the win_rate is shown, not 0%', async () => {
+        mockGet.mockResolvedValue(normalizeREWidgets({
+            agent_leaderboard: [
+                { person_id: null, user_id: 'u1', name: 'Praveen', leads: 35, deals_won: 27, won_value: 192800, conversion_rate: 0, win_rate: 87.1 },
+                { person_id: null, user_id: 'u2', name: 'Dhanooj', leads: 0, deals_won: 1, won_value: 120000, conversion_rate: 0, win_rate: 100 },
+            ],
+        }));
+        render(<REWidgets />);
+        const card = await screen.findByTestId('re-widget-agents');
+        const rows = within(card).getAllByRole('listitem');
+        expect(within(rows[0]).getByText('87.1%')).toBeInTheDocument();
+        expect(within(rows[0]).queryByText('0%')).toBeNull();
+        expect(within(rows[1]).getByText('100%')).toBeInTheDocument();
+    });
+
+    it('When an older server sends no win_rate / Then the lead conversion is shown as before', async () => {
+        mockGet.mockResolvedValue(normalizeREWidgets({
+            agent_leaderboard: [{ user_id: 'u1', name: 'Solo', leads: 4, deals_won: 1, won_value: 5, conversion_rate: 25 }],
+        }));
+        render(<REWidgets />);
+        const card = await screen.findByTestId('re-widget-agents');
+        expect(within(card).getByText('25%')).toBeInTheDocument();
+    });
+});
+
 describe('Given the Top agents leaderboard card', () => {
     beforeEach(() => { flags.on.add(FLAG); });
 
@@ -292,5 +320,29 @@ describe('Given the Top agents leaderboard card', () => {
             expect(within(card).getByText('Agent 5')).toBeInTheDocument();
             expect(within(card).queryByText('Agent 6')).not.toBeInTheDocument();
         });
+    });
+});
+
+describe('Given the dashboard period (Pulse 04f835e6)', () => {
+    it('When a range is passed / Then the widgets are fetched for that period', async () => {
+        flags.on.add(FLAG);
+        const range = { start: '2026-10-01T00:00:00.000Z', end: '2026-12-31T23:59:59.999Z' };
+        render(<REWidgets range={range} />);
+        await screen.findByTestId('re-widgets');
+        expect(mockGet).toHaveBeenCalledWith(range);
+    });
+    it('When the period changes / Then the widgets are fetched again for the new period', async () => {
+        flags.on.add(FLAG);
+        const { rerender } = render(<REWidgets range={{ start: '2026-01-01T00:00:00Z', end: '2026-12-31T00:00:00Z' }} />);
+        await screen.findByTestId('re-widgets');
+        rerender(<REWidgets range={{ start: '2026-12-01T00:00:00Z', end: '2026-12-31T00:00:00Z' }} />);
+        await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2));
+        expect(mockGet).toHaveBeenLastCalledWith({ start: '2026-12-01T00:00:00Z', end: '2026-12-31T00:00:00Z' });
+    });
+    it('When no range is passed / Then the widgets are fetched without a period (all time)', async () => {
+        flags.on.add(FLAG);
+        render(<REWidgets />);
+        await screen.findByTestId('re-widgets');
+        expect(mockGet).toHaveBeenCalledWith();
     });
 });

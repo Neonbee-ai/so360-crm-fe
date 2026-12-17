@@ -27,6 +27,9 @@ export const PLAN_FLAGS = {
   MARKETING_AUDIENCES: 'submodule:marketing:audiences',
 } as const;
 
+/** Deal pipeline stages come from the Flow module (Settings -> Pipeline is read-only). */
+export const DEAL_STAGES_FROM_FLOW_FLAG = 'submodule:crm:deal_stages_from_flow';
+
 let reader: PlanFeatureReader | null = null;
 
 export function setPlanFeatureReader(next: PlanFeatureReader | null): void {
@@ -41,6 +44,39 @@ export function planAllows(flag: string): boolean {
   } catch {
     return true;
   }
+}
+
+/**
+ * Fail-CLOSED counterpart of planAllows: true only once the Shell flags are
+ * loaded and `flag` is explicitly on. Use for opt-in behaviour (a new route)
+ * where "unknown" must mean "today's behaviour".
+ */
+export function planFlagOn(flag: string): boolean {
+  if (!reader || !reader.loaded || typeof reader.isFeatureEnabled !== 'function') return false;
+  try {
+    return reader.isFeatureEnabled(flag) === true;
+  } catch {
+    return false;
+  }
+}
+
+/** True once the Shell flags are loaded (or when there is no Shell to wait for). */
+export function planFlagsLoaded(): boolean {
+  return !reader || reader.loaded;
+}
+
+/**
+ * Resolves once planFlagsLoaded() (polls the live reader, which the app
+ * re-wires on every Shell render) or after `timeoutMs`; on timeout the caller
+ * proceeds fail-closed (planFlagOn false = today's legacy behaviour).
+ */
+export async function whenPlanFlagsLoaded(timeoutMs = 5000, stepMs = 50): Promise<boolean> {
+  const end = Date.now() + timeoutMs;
+  while (!planFlagsLoaded()) {
+    if (Date.now() >= end) return false;
+    await new Promise((r) => setTimeout(r, stepMs));
+  }
+  return true;
 }
 
 /**

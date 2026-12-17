@@ -19,6 +19,7 @@ vi.mock('../services/crmService', () => ({
 
 vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
+  useSearchParams: () => [new URLSearchParams(window.location.search), vi.fn()],
   useLocation: () => ({ search: '', pathname: '/', state: null }),
   useParams: () => ({}),
   Link: ({ children }: any) => children,
