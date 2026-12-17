@@ -62,7 +62,7 @@ done
 
 # File-level rule page-trail (mirrors scanPageTrail in the spec): a <*PageTemplate / <RecordPage opening tag
 # (read up to its closing '>') must contain 'trail='. Module-home files are skipped.
-MODULE_HOME_FILES=()   # repo-relative paths, same list as MODULE_HOME_FILES in the spec
+MODULE_HOME_FILES=(src/pages/DashboardPage.tsx)   # repo-relative paths, same list as MODULE_HOME_FILES in the spec
 while IFS= read -r f; do
   skip=0; for h in ${MODULE_HOME_FILES[@]+"${MODULE_HOME_FILES[@]}"}; do [ "$f" = "$h" ] && skip=1; done
   [ $skip -eq 1 ] && continue
@@ -81,23 +81,56 @@ while IFS= read -r f; do
     }' "$f"; then pairs+="$f	page-trail"$'\n'; fi
 done < <(grep -rlE '<([A-Za-z]*PageTemplate|RecordPage)' --include='*.tsx' "${roots[@]}" 2>/dev/null | grep -vE "$EXCLUDE_RE:" | grep -vE '^[^:]*[.](test|spec|stories)[.]tsx$|(^|/)(__tests__|__mocks__|__fixtures__|test|tests|node_modules)/' || true)
 
-# File-level rule select-entity-list (mirrors scanSelectEntity in the spec): a <Select opening tag (read up to
-# its closing '>') whose options= come from a tenant data list must be a searchable Combobox (§8.12).
+# File-level rule select-entity-list (mirrors scanSelectEntity in the spec): a <Select (or `Select as X` alias)
+# opening tag, read from '<Select' to the first '>' at {} depth 0 (cap 60 lines), whose options= head is a tenant
+# data list (not an enum-named list, no comb-exception marker in the tag) must be a searchable Combobox (§8.12).
 while IFS= read -r f; do
   if awk '
+    function readtag(i, col,    j, k, line, c, d, q, tag, n) {
+      tag=""; d=0; q=""
+      for (j=i; j<=NR && j<i+60; j++) {
+        line=L[j]; n=length(line)
+        for (k=(j==i ? col : 1); k<=n; k++) {
+          c=substr(line,k,1)
+          if (q != "") { tag=tag c; if (c==q) q=""; continue }
+          if (d==0 && c=="/" && substr(line,k+1,1)=="/") { tag=tag substr(line,k); break }
+          tag=tag c
+          if (c=="{") d++
+          else if (c=="}") { if (d>0) d-- }
+          else if (d==0 && (c=="\"" || c=="\047")) q=c
+          else if (d==0 && c==">") return tag
+        }
+        tag=tag "\n"
+      }
+      return tag
+    }
     { L[NR]=$0 }
     END {
+      S=""; for (i=1;i<=NR;i++) S=S L[i] "\n"
+      alias=""
+      if (match(S, /(^|[^A-Za-z0-9_$])Select[ \t]+as[ \t]+[A-Za-z_][A-Za-z0-9_]*/)) { a=substr(S,RSTART,RLENGTH); sub(/.*[ \t]/,"",a); if (a!="Select") alias="|" a }
+      tagre="<(Select" alias ")([^A-Za-z0-9_.]|$)"
+      enumre="(^|[._$])(type|status|method|mode|kind|level|frequency|period|unit|basis|treatment)(s|es)?([^a-z]|$)|(Type|Status|Method|Mode|Kind|Level|Frequency|Period|Unit|Basis|Treatment)(s|es)?([^a-z]|$)"
+      ent1="^([A-Za-z0-9_$.]*[._])?(account|vendor|supplier|customer|contact|tax|currenc|bank|costCent|cost_cent|project|fund|ledger|product|warehouse|employee|people|person)"
+      ent2="^[A-Za-z0-9_$.]*(Account|Vendor|Supplier|Customer|Contact|Tax|Currenc|Bank|CostCent|Project|Fund|Ledger|Product|Warehouse|Employee|People|Person)"
       for (i=1;i<=NR;i++) {
         t=L[i]
         if (t ~ /^[ \t]*(\/\/|\/\*|\*|\{\/\*)/ || index(t,"comb-exception")>0) continue
-        if (t !~ /<Select([^A-Za-z0-9_.]|$)/) continue
-        tag=""
-        for (j=i;j<=NR && j<i+60;j++) { tag=tag L[j] "\n"; if (L[j] ~ /^[ \t]*\/?>/ || L[j] ~ /\/>[ \t]*$/ || (j==i && L[j] ~ />[ \t]*$/)) break }
-        if (tag ~ /options=[{][ \t\n]*([A-Za-z0-9_$.]*[._])?(account|vendor|supplier|customer|contact|tax|currenc|bank|costCent|cost_cent|project|fund|ledger|product|warehouse|employee|people|person)/ || tag ~ /options=[{][ \t\n]*[A-Za-z0-9_$.]*(Account|Vendor|Supplier|Customer|Contact|Tax|Currenc|Bank|CostCent|Project|Fund|Ledger|Product|Warehouse|Employee|People|Person)/) { bad=1 }
+        if (!match(t, tagre)) continue
+        last=substr(t,RSTART+RLENGTH-1,1)
+        col=(last ~ /[A-Za-z0-9_]/) ? RSTART+RLENGTH : RSTART+RLENGTH-1
+        tag=readtag(i,col)
+        if (index(tag,"comb-exception")>0) continue
+        if (!match(tag, /(^|[^A-Za-z0-9_$])options=[{]/)) continue
+        rest=substr(tag,RSTART+RLENGTH)
+        sub(/^([ \t\n]|\[|\(|\.\.\.)*/,"",rest)
+        match(rest,/^[A-Za-z0-9_$.]*/); head=substr(rest,1,RLENGTH)
+        if (head ~ enumre) continue
+        if (head ~ ent1 || head ~ ent2) bad=1
       }
       exit bad?0:1
     }' "$f"; then pairs+="$f	select-entity-list"$'\n'; fi
-done < <(grep -rlE '<Select([^A-Za-z0-9_.]|$)' --include='*.tsx' "${roots[@]}" 2>/dev/null | grep -vE '^[^:]*[.](test|spec|stories)[.]tsx$|(^|/)(__tests__|__mocks__|__fixtures__|test|tests|node_modules)/' || true)
+done < <(grep -rlE '<Select|Select[[:blank:]]+as[[:blank:]]' --include='*.tsx' "${roots[@]}" 2>/dev/null | grep -vE '^[^:]*[.](test|spec|stories)[.]tsx$|(^|/)(__tests__|__mocks__|__fixtures__|test|tests|node_modules)/' || true)
 
 # Emit sorted JSON: { "file": ["rule", ...], ... }
 printf '%s' "$pairs" | { grep -v '^$' || true; } | sort -u | {

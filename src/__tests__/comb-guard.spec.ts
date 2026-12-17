@@ -147,27 +147,65 @@ function scanPageTrail(source: string): number[] {
  * File-level rule `select-entity-list`: a `<Select` whose `options` come from a tenant data list (accounts,
  * vendors, customers, tax codes, currencies, banks, cost centres, projects, funds, products, warehouses,
  * people) must be a searchable `Combobox` (comb-page-standard.md §8.12): such lists grow per tenant and a
- * plain Select cannot be searched. The opening tag is read until its closing `>` (multi-line props covered).
- * A `comb-exception` marker on the tag line skips it. Mirrored in comb-guard-allowlist.sh (awk).
+ * plain Select cannot be searched.
+ *  - The opening tag is read from `<Select` to the first `>` at `{}` depth 0 (so `=>`, `icon={<Icon />}` and
+ *    multi-line props never end it early; quoted attrs and `//` comments at depth 0 are skipped). Capped at 60 lines.
+ *  - If the file imports `Select as X`, `<X` tags are scanned too.
+ *  - Enum-named options (`...Type|Status|Method|Mode|Kind|Level|Frequency|Period|Unit|Basis|Treatment`) are static lists.
+ *  - The options expression head is read through `[`, `(` and `...` so `[...accounts]` and `(accounts ?? []).map(...)` count.
+ *  - A `comb-exception` marker on the tag's first line or anywhere inside the tag skips it.
+ * Mirrored in comb-guard-allowlist.sh (awk).
  */
-const SELECT_TAG_RE = /<Select([^A-Za-z0-9_.]|$)/;
-/** The options expression must START with an identifier whose word (start, after `.`/`_`, or camel-case hump) is a
- * tenant-entity name. Inline `[...]` literals and UPPER_CASE constants are static lists and never match. */
+const SELECT_ALIAS_RE = /(^|[^A-Za-z0-9_$])Select[ \t]+as[ \t]+([A-Za-z_][A-Za-z0-9_]*)/;
+function selectTagRe(source: string): RegExp {
+  const m = SELECT_ALIAS_RE.exec(source);
+  return new RegExp('<(Select' + (m && m[2] !== 'Select' ? '|' + m[2] : '') + ')([^A-Za-z0-9_.]|$)');
+}
+const OPTIONS_ATTR_RE = /(^|[^A-Za-z0-9_$])options=[{]/;
+const OPTIONS_PREFIX_RE = /^([ \t\n]|\[|\(|\.\.\.)*/;
+const ENUM_NAME_RE = /(^|[._$])(type|status|method|mode|kind|level|frequency|period|unit|basis|treatment)(s|es)?([^a-z]|$)|(Type|Status|Method|Mode|Kind|Level|Frequency|Period|Unit|Basis|Treatment)(s|es)?([^a-z]|$)/;
+/** The options expression head must be an identifier whose word (start, after `.`/`_`, or camel-case hump) is a
+ * tenant-entity name. Inline `{...}` literals and UPPER_CASE constants are static lists and never match. */
 const ENTITY_OPTIONS_RES = [
-  /options=[{][ \t\n]*([A-Za-z0-9_$.]*[._])?(account|vendor|supplier|customer|contact|tax|currenc|bank|costCent|cost_cent|project|fund|ledger|product|warehouse|employee|people|person)/,
-  /options=[{][ \t\n]*[A-Za-z0-9_$.]*(Account|Vendor|Supplier|Customer|Contact|Tax|Currenc|Bank|CostCent|Project|Fund|Ledger|Product|Warehouse|Employee|People|Person)/,
+  /^([A-Za-z0-9_$.]*[._])?(account|vendor|supplier|customer|contact|tax|currenc|bank|costCent|cost_cent|project|fund|ledger|product|warehouse|employee|people|person)/,
+  /^[A-Za-z0-9_$.]*(Account|Vendor|Supplier|Customer|Contact|Tax|Currenc|Bank|CostCent|Project|Fund|Ledger|Product|Warehouse|Employee|People|Person)/,
 ];
+function readSelectTag(lines: string[], i: number, col: number): string {
+  let tag = '';
+  let depth = 0;
+  let quote = '';
+  for (let j = i; j < Math.min(lines.length, i + 60); j++) {
+    const line = lines[j];
+    for (let k = j === i ? col : 0; k < line.length; k++) {
+      const c = line[k];
+      if (quote) { tag += c; if (c === quote) quote = ''; continue; }
+      if (depth === 0 && c === '/' && line[k + 1] === '/') { tag += line.slice(k); break; }
+      tag += c;
+      if (c === '{') depth++;
+      else if (c === '}') { if (depth > 0) depth--; }
+      else if (depth === 0 && (c === '"' || c === "'")) quote = c;
+      else if (depth === 0 && c === '>') return tag;
+    }
+    tag += '\n';
+  }
+  return tag;
+}
 function scanSelectEntity(source: string): number[] {
   const lines = source.split('\n');
+  const tagRe = selectTagRe(source);
   const out: number[] = [];
   lines.forEach((text, i) => {
-    if (COMMENT_RE.test(text) || text.includes(EXCEPTION_MARK) || !SELECT_TAG_RE.test(text)) return;
-    let tag = '';
-    for (let j = i; j < Math.min(lines.length, i + 60); j++) {
-      tag += lines[j] + '\n';
-      if (/^[ \t]*\/?>/.test(lines[j]) || /\/>[ \t]*$/.test(lines[j]) || (j === i && />[ \t]*$/.test(lines[j]))) break;
-    }
-    if (ENTITY_OPTIONS_RES.some((re) => re.test(tag))) out.push(i + 1);
+    if (COMMENT_RE.test(text) || text.includes(EXCEPTION_MARK)) return;
+    const m = tagRe.exec(text);
+    if (!m) return;
+    const tag = readSelectTag(lines, i, m.index + 1 + m[1].length);
+    if (tag.includes(EXCEPTION_MARK)) return;
+    const attr = OPTIONS_ATTR_RE.exec(tag);
+    if (!attr) return;
+    const rest = tag.slice(attr.index + attr[0].length).replace(OPTIONS_PREFIX_RE, '');
+    const head = /^[A-Za-z0-9_$.]*/.exec(rest)![0];
+    if (ENUM_NAME_RE.test(head)) return;
+    if (ENTITY_OPTIONS_RES.some((re) => re.test(head))) out.push(i + 1);
   });
   return out;
 }
@@ -278,22 +316,91 @@ describe('Comb guard: pages follow the Comb UI standard', () => {
     for (const [src, expected] of cases) expect(scanPageTrail(src), src).toEqual(expected);
   });
 
-  it('Given Select tags / When scanned / Then only those fed by a tenant data list are reported', () => {
+  it("Given Select tags / When scanned / Then only those fed by a tenant data list are reported", () => {
     const cases: Array<[string, number[]]> = [
-      ['<Select label="Account" options={accountOptions} />', [1]],
-      ['<Select\n  label="Vendor"\n  options={vendors.map((v) => ({ value: v.id, label: v.name }))}\n/>', [1]],
-      ['<Select\n  label="Currency"\n  value={c}\n  options={currencyOptions}\n>', [1]],
-      ['<Select label="Status" options={STATUS_OPTIONS} />', []],
-      ['<Select label="Bank" options={ledger.bankAccounts} />', [1]],
-      ['<Select label="Cost centre" options={costCentreOptions} />', [1]],
-      ['<Select label="Repeat" options={RECURRENCE_INTERVAL_OPTIONS} />', []],
-      ['<Select label="Type" options={ACCOUNT_TYPES.map((t) => ({ value: t, label: t }))} />', []],
+      ["<Select label=\"Account\" options={accountOptions} />", [1]],
+      ["<Select\n  label=\"Vendor\"\n  options={vendors.map((v) => ({ value: v.id, label: v.name }))}\n/>", [1]],
+      ["<Select\n  label=\"Currency\"\n  value={c}\n  options={currencyOptions}\n>", [1]],
+      ["<Select label=\"Status\" options={STATUS_OPTIONS} />", []],
+      ["<Select label=\"Bank\" options={ledger.bankAccounts} />", [1]],
+      ["<Select label=\"Cost centre\" options={costCentreOptions} />", [1]],
+      ["<Select label=\"Repeat\" options={RECURRENCE_INTERVAL_OPTIONS} />", []],
+      ["<Select label=\"Type\" options={ACCOUNT_TYPES.map((t) => ({ value: t, label: t }))} />", []],
       ["<Select\n  label=\"Method\"\n  options={[\n    { value: 'bank_transfer', label: 'Bank transfer' },\n  ]}\n/>", []],
-      ['<Select label="Period" options={periodOptions} />\n<Combobox options={accountOptions} />', []],
-      ['<Combobox label="Account" options={accountOptions} />', []],
-      ['<SelectField options={taxCodes} />', []],
-      ['<Select options={bankAccounts} /> {/* comb-exception: fixed 3-item list */}', []],
-      ['// <Select options={accountOptions} />', []],
+      ["<Select label=\"Period\" options={periodOptions} />\n<Combobox options={accountOptions} />", []],
+      ["<Combobox label=\"Account\" options={accountOptions} />", []],
+      ["<SelectField options={taxCodes} />", []],
+      ["<Select options={bankAccounts} /> {/* comb-exception: fixed 3-item list */}", []],
+      ["// <Select options={accountOptions} />", []],
+    ];
+    for (const [src, expected] of cases) expect(scanSelectEntity(src), src).toEqual(expected);
+  });
+
+  it("Given a Select tag with nested braces or JSX / When its opening tag is read / Then it closes at the first > at brace depth 0", () => {
+    const cases: Array<[string, number[]]> = [
+      ["<Select\n  label=\"Vendor\"\n  onChange={(v) =>\n    setVendor(v)}\n  options={vendors}\n/>", [1]],
+      ["<Select\n  icon={<Icon name=\"x\" />}\n  options={accountOptions}\n/>", [1]],
+      ["<Select label=\"Vendor\" onChange={(v) => {\n  if (v) { setVendor(v); }\n}} options={vendorOptions} />", [1]],
+      ["<Select label=\"Note\" hint=\"a > b\" options={accountOptions} />", [1]],
+      ["<Select label=\"Period\" options={periodOptions}\n  onChange={(v) =>\n    set(v)}\n/>\n<Combobox options={accountOptions} />", []],
+      ["<Select\n  onChange={(v) => set(v)}\n  options={STATUS_OPTIONS}\n/>\n<Select options={accountOptions} />", [5]],
+      ["<Select label=\"x\" onChange={(v) =>\n  set(v)} />\n<Combobox options={accountOptions} />", []],
+    ];
+    for (const [src, expected] of cases) expect(scanSelectEntity(src), src).toEqual(expected);
+  });
+
+  it("Given enum-named options / When scanned / Then Type, Status, Method, Mode, Kind, Level, Frequency, Period, Unit, Basis, Treatment lists pass", () => {
+    const cases: Array<[string, number[]]> = [
+      ["<Select options={accountTypeOptions} />", []],
+      ["<Select options={projectStatusOptions} />", []],
+      ["<Select options={taxTreatmentOptions} />", []],
+      ["<Select options={paymentMethodOptions} />", []],
+      ["<Select options={ledger.accountTypes} />", []],
+      ["<Select options={account_type_options} />", []],
+      ["<Select options={currencyUnitOptions} />", []],
+      ["<Select options={fundingModeOptions} />", []],
+      ["<Select options={costBasisOptions} />", []],
+      ["<Select options={taxCodeOptions} />", [1]],
+      ["<Select options={accountOptions} />", [1]],
+      ["<Select options={projectModelOptions} />", [1]],
+      ["<Select options={categoryOptions} />", []],
+    ];
+    for (const [src, expected] of cases) expect(scanSelectEntity(src), src).toEqual(expected);
+  });
+
+  it("Given a file importing Select as an alias / When scanned / Then alias tags are checked like Select tags", () => {
+    const cases: Array<[string, number[]]> = [
+      ["import { Select as DSSelect } from '@so360/design-system';\n<DSSelect options={accountOptions} />", [2]],
+      ["import { Button, Select as DSSelect } from '@so360/design-system';\n<DSSelect\n  options={vendors}\n/>", [2]],
+      ["import { Select as DSSelect } from '@so360/design-system';\n<DSSelect options={accountTypeOptions} />", []],
+      ["import { Select as DSSelect } from '@so360/design-system';\n<DSSelectField options={accountOptions} />", []],
+      ["import { Select as DSSelect } from '@so360/design-system';\n<Select options={accountOptions} />", [2]],
+      ["<DSSelect options={accountOptions} />", []],
+    ];
+    for (const [src, expected] of cases) expect(scanSelectEntity(src), src).toEqual(expected);
+  });
+
+  it("Given a comb-exception marker inside the tag / When scanned / Then the tag is skipped, wherever the marker sits", () => {
+    const cases: Array<[string, number[]]> = [
+      ["<Select\n  label=\"Bank\"\n  // comb-exception: fixed 3-item list\n  options={bankAccounts}\n/>", []],
+      ["<Select\n  label=\"Bank\"\n  options={bankAccounts} // comb-exception: fixed 3-item list\n/>", []],
+      ["<Select\n  label=\"Bank\"\n  data-x={0 /* comb-exception */}\n  options={bankAccounts}\n/>", []],
+      ["<Select\n  label=\"Bank\"\n  options={bankAccounts}\n/>", [1]],
+      ["<Select\n  label=\"Bank\"\n  options={bankAccounts}\n/>\n{/* comb-exception: next tag only */}\n<Combobox options={accountOptions} />", [1]],
+    ];
+    for (const [src, expected] of cases) expect(scanSelectEntity(src), src).toEqual(expected);
+  });
+
+  it("Given spread or wrapped options expressions / When scanned / Then the tenant list inside is still caught", () => {
+    const cases: Array<[string, number[]]> = [
+      ["<Select options={[...accounts]} />", [1]],
+      ["<Select options={(accounts ?? []).map((a) => ({ value: a.id, label: a.name }))} />", [1]],
+      ["<Select options={[...(vendors || [])]} />", [1]],
+      ["<Select\n  options={\n    [...accounts]\n  }\n/>", [1]],
+      ["<Select options={[{ value: '', label: 'None' }]} />", []],
+      ["<Select options={[...STATIC_LIST]} />", []],
+      ["<Select options={[...accountTypes]} />", []],
+      ["<Select options={(statuses ?? []).map((s) => s)} />", []],
     ];
     for (const [src, expected] of cases) expect(scanSelectEntity(src), src).toEqual(expected);
   });
