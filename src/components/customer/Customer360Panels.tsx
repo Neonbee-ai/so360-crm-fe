@@ -81,10 +81,10 @@ export function Customer360Panels({ customerId }: { customerId: string }) {
         </div>
       </Card>
 
-      {sf?.available !== false && can(sf?.orders?.permissions) && (
-        <Card title="Storefront orders">
+      {sf?.available !== false && sf?.orders && sf.orders.available !== false && can(sf.orders.permissions) && (
+        <Card title="Orders">
           {rows(sf?.orders?.recent).length === 0 ? (
-            <EmptyState title="No orders yet" description="Storefront orders for this customer will appear here." />
+            <EmptyState title="No orders yet" description="Daily Store orders for this customer (online, POS and other channels) will appear here." />
           ) : (
             <ul className="flex flex-col gap-nb-2">
               {rows(sf?.orders?.recent).map((o: any) => (
@@ -99,7 +99,7 @@ export function Customer360Panels({ customerId }: { customerId: string }) {
         </Card>
       )}
 
-      {sf?.available !== false && can(sf?.wishlist?.permissions) && (
+      {sf?.available !== false && sf?.wishlist && can(sf.wishlist.permissions) && (
         <Card title="Wishlist">
           <p className="text-sm text-fg">
             {sf?.wishlist?.available === false
@@ -110,7 +110,7 @@ export function Customer360Panels({ customerId }: { customerId: string }) {
         </Card>
       )}
 
-      {sf?.available !== false && can(sf?.carts?.permissions) && (
+      {sf?.available !== false && sf?.carts && can(sf.carts.permissions) && (
         <Card title="Cart">
           <p className="text-sm text-fg">
             {sf.carts?.open ?? 0} active · {sf.carts?.abandoned ?? 0} abandoned
@@ -122,7 +122,7 @@ export function Customer360Panels({ customerId }: { customerId: string }) {
         </Card>
       )}
 
-      {sf?.available !== false && can(sf?.sessions?.permissions) && (
+      {sf?.available !== false && sf?.sessions && can(sf.sessions.permissions) && (
         <Card title="Where they travelled">
           {rows(sf?.sessions?.sessions).length === 0 ? (
             <EmptyState title="No tracked sessions" description="Browsing sessions appear once the visitor is identified." />
