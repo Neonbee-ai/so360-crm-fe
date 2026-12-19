@@ -31,7 +31,7 @@ vi.mock('@so360/design-system', () => ({
   },
 }));
 
-import { DlCustomFieldsPanel, VALIDATION_UNAVAILABLE_MSG, NO_CUSTOM_FIELDS_MSG, dataSettingsPathFor } from './DlCustomFieldsPanel';
+import { DlCustomFieldsPanel, VALIDATION_UNAVAILABLE_MSG, NO_CUSTOM_FIELDS_MSG, dataSettingsPathFor, noCustomFieldsMsgFor } from './DlCustomFieldsPanel';
 
 const FIELDS = [
   { field_key: 'budget', label: 'Budget', field_type: 'number' },
@@ -147,6 +147,24 @@ describe('DlCustomFieldsPanel empty state', () => {
     renderPanel();
     expect(screen.getByTestId('dl-cf-empty').textContent).toContain(NO_CUSTOM_FIELDS_MSG);
     expect(screen.queryByTestId('cf-panel')).toBeNull();
+  });
+
+  it('Given an empty schema and a distinct section title / When rendered / Then the banner names its section so two banners are not identical', () => {
+    schemaState.value = { fields: [], isLoading: false, error: null };
+    renderPanel({ title: 'Partner custom fields', entity: 'partner' });
+    const text = screen.getByTestId('dl-cf-empty').textContent ?? '';
+    expect(text).toContain('No partner custom fields are configured yet.');
+    expect(text).not.toBe(NO_CUSTOM_FIELDS_MSG);
+  });
+
+  it('Given the default or blank title / When the empty message is built / Then the generic wording is kept', () => {
+    expect(noCustomFieldsMsgFor()).toBe(NO_CUSTOM_FIELDS_MSG);
+    expect(noCustomFieldsMsgFor('  ')).toBe(NO_CUSTOM_FIELDS_MSG);
+    expect(noCustomFieldsMsgFor('Custom fields')).toBe(NO_CUSTOM_FIELDS_MSG);
+  });
+
+  it('Given the customer record and partner panels both empty / When their messages are built / Then they differ', () => {
+    expect(noCustomFieldsMsgFor('Customer custom fields')).not.toBe(noCustomFieldsMsgFor('Partner custom fields'));
   });
 
   it('Given an empty schema / When Configure fields is clicked / Then onOpenDataSettings is called', () => {
