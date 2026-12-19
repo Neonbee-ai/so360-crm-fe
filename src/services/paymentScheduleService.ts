@@ -251,6 +251,25 @@ async function getCategoriesWithMetadata(): Promise<CategoryRow[]> {
     return rows.map((c: any) => ({ id: String(c.id), parent_id: c.parent_id ?? null, metadata: c.metadata ?? null }));
 }
 
+/**
+ * Maps a manual instalment to the backend line contract
+ * (`{ label, type, value, trigger, date?, payment_mode? }`). A manual
+ * instalment is always an absolute amount (`type: 'fixed'`, `value: amount`).
+ * With a date it is due on that date (`fixed_date`); without one it is due
+ * on booking (`booking`) — the backend rejects lines with no trigger.
+ */
+export function toBackendLine(l: ManualLineInput) {
+    const date = l.due_date || null;
+    return {
+        label: l.label.trim(),
+        type: 'fixed' as const,
+        value: l.amount,
+        trigger: (date ? 'fixed_date' : 'booking') as InstalmentTrigger,
+        ...(date ? { date } : {}),
+        ...(l.payment_mode ? { payment_mode: l.payment_mode } : {}),
+    };
+}
+
 const base = (dealId: string) => `/deals/${encodeURIComponent(dealId)}/payment-schedule`;
 
 export const paymentScheduleService = {
@@ -262,12 +281,7 @@ export const paymentScheduleService = {
         return normalizeSchedule(await crmApiClient.post<any>(base(dealId), { template_id: templateId }));
     },
     async createManual(dealId: string, lines: ManualLineInput[]): Promise<PaymentScheduleResponse> {
-        const body = lines.map((l) => ({
-            label: l.label.trim(),
-            amount: l.amount,
-            ...(l.due_date ? { due_date: l.due_date } : {}),
-            ...(l.payment_mode ? { payment_mode: l.payment_mode } : {}),
-        }));
+        const body = lines.map(toBackendLine);
         return normalizeSchedule(await crmApiClient.post<any>(base(dealId), { lines: body }));
     },
     async updateLine(dealId: string, lineId: string, patch: PaymentLinePatch): Promise<void> {

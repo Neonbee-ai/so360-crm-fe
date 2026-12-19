@@ -61,16 +61,32 @@ describe('Given the payment schedule service', () => {
             await paymentScheduleService.createFromTemplate('d1', 't1');
             expect(m.api.post).toHaveBeenCalledWith('/deals/d1/payment-schedule', { template_id: 't1' });
         });
-        it('Then manual lines are trimmed and blank optionals dropped', async () => {
+        it('Given a dated instalment / When posted / Then it maps to type fixed, value = amount, trigger fixed_date and date', async () => {
             m.api.post.mockResolvedValueOnce({ schedule: null, lines: [] });
             await paymentScheduleService.createManual('d1', [
-                { label: ' Booking ', amount: 10, due_date: '2026-10-01', payment_mode: 'cheque' },
-                { label: 'Rest', amount: 90, due_date: '', payment_mode: null },
+                { label: ' Booking Advance ', amount: 10000, due_date: '2026-12-21', payment_mode: 'cash' },
             ]);
             expect(m.api.post).toHaveBeenCalledWith('/deals/d1/payment-schedule', { lines: [
-                { label: 'Booking', amount: 10, due_date: '2026-10-01', payment_mode: 'cheque' },
-                { label: 'Rest', amount: 90 },
+                { label: 'Booking Advance', type: 'fixed', value: 10000, trigger: 'fixed_date', date: '2026-12-21', payment_mode: 'cash' },
             ] });
+        });
+        it('Given an undated instalment with no mode / When posted / Then it is due on booking and blank optionals are dropped', async () => {
+            m.api.post.mockResolvedValueOnce({ schedule: null, lines: [] });
+            await paymentScheduleService.createManual('d1', [
+                { label: 'Rest', amount: 90, due_date: '', payment_mode: null },
+                { label: 'Rest2', amount: 5 },
+            ]);
+            expect(m.api.post).toHaveBeenCalledWith('/deals/d1/payment-schedule', { lines: [
+                { label: 'Rest', type: 'fixed', value: 90, trigger: 'booking' },
+                { label: 'Rest2', type: 'fixed', value: 5, trigger: 'booking' },
+            ] });
+        });
+        it('Given the body / When posted / Then it never carries the legacy amount or due_date keys the backend rejects', async () => {
+            m.api.post.mockResolvedValueOnce({ schedule: null, lines: [] });
+            await paymentScheduleService.createManual('d1', [{ label: 'A', amount: 1, due_date: '2026-12-31' }]);
+            const line = m.api.post.mock.calls.at(-1)![1].lines[0];
+            expect(line).not.toHaveProperty('amount');
+            expect(line).not.toHaveProperty('due_date');
         });
     });
     describe('When a line is edited or invoiced', () => {
