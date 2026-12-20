@@ -259,7 +259,7 @@ async function getCategoriesWithMetadata(): Promise<CategoryRow[]> {
  * on booking (`booking`) — the backend rejects lines with no trigger.
  */
 export function toBackendLine(l: ManualLineInput) {
-    const date = l.due_date || null;
+    const date = l.due_date?.trim() || null;
     return {
         label: l.label.trim(),
         type: 'fixed' as const,
