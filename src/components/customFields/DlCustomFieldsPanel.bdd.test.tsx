@@ -163,6 +163,43 @@ describe('DlCustomFieldsPanel empty state', () => {
     expect(noCustomFieldsMsgFor('Custom fields')).toBe(NO_CUSTOM_FIELDS_MSG);
   });
 
+  it('Given an empty schema and the customer section title / When rendered / Then the banner names the customer section', () => {
+    schemaState.value = { fields: [], isLoading: false, error: null };
+    renderPanel({ title: 'Customer custom fields', entity: 'lead' });
+    expect(screen.getByTestId('dl-cf-empty').textContent ?? '').toContain('No customer custom fields are configured yet.');
+  });
+
+  it('Given an empty schema and no title / When rendered / Then the generic banner shows', () => {
+    schemaState.value = { fields: [], isLoading: false, error: null };
+    renderPanel();
+    expect(screen.getByTestId('dl-cf-empty').textContent ?? '').toContain(NO_CUSTOM_FIELDS_MSG);
+  });
+
+  it('Given an empty schema and a blank title / When rendered / Then the generic banner shows', () => {
+    schemaState.value = { fields: [], isLoading: false, error: null };
+    renderPanel({ title: '   ' });
+    expect(screen.getByTestId('dl-cf-empty').textContent ?? '').toContain(NO_CUSTOM_FIELDS_MSG);
+  });
+
+  it('Given the default title in another case / When the message is built / Then the generic wording is kept', () => {
+    expect(noCustomFieldsMsgFor('CUSTOM FIELDS')).toBe(NO_CUSTOM_FIELDS_MSG);
+    expect(noCustomFieldsMsgFor(' custom fields ')).toBe(NO_CUSTOM_FIELDS_MSG);
+  });
+
+  it('Given a title with spaces and capitals / When the message is built / Then it is trimmed and lower-cased inside the sentence', () => {
+    expect(noCustomFieldsMsgFor('  Partner Custom Fields ')).toContain('No partner custom fields are configured yet.');
+  });
+
+  it('Given a section message / When built / Then it keeps the Data settings guidance', () => {
+    expect(noCustomFieldsMsgFor('Partner custom fields')).toContain('Add them in Data settings');
+  });
+
+  it('Given the schema has fields / When rendered with a title / Then no empty banner is shown', () => {
+    schemaState.value = { fields: FIELDS, isLoading: false, error: null };
+    renderPanel({ title: 'Partner custom fields' });
+    expect(screen.queryByTestId('dl-cf-empty')).toBeNull();
+  });
+
   it('Given the customer record and partner panels both empty / When their messages are built / Then they differ', () => {
     expect(noCustomFieldsMsgFor('Customer custom fields')).not.toBe(noCustomFieldsMsgFor('Partner custom fields'));
   });
