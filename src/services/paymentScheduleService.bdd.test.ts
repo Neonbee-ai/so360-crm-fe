@@ -9,7 +9,7 @@ vi.mock('./crmService', () => ({ crmApiClient: m.api, crmInventoryClient: m.inv,
 
 import {
     paymentScheduleService, normalizeSchedule, scheduleTotals, canRaiseInvoice, isChequeMode, validateManualLines,
-    resolveDealTemplates, PAYMENT_MODES, LINE_STATUSES, TRIGGER_LABELS, type PaymentScheduleLine,
+    resolveDealTemplates, toBackendLine, PAYMENT_MODES, LINE_STATUSES, TRIGGER_LABELS, type PaymentScheduleLine,
 } from './paymentScheduleService';
 
 beforeEach(() => {
@@ -61,16 +61,87 @@ describe('Given the payment schedule service', () => {
             await paymentScheduleService.createFromTemplate('d1', 't1');
             expect(m.api.post).toHaveBeenCalledWith('/deals/d1/payment-schedule', { template_id: 't1' });
         });
-        it('Then manual lines are trimmed and blank optionals dropped', async () => {
+        it('Given a dated instalment / When posted / Then it maps to type fixed, value = amount, trigger fixed_date and date', async () => {
             m.api.post.mockResolvedValueOnce({ schedule: null, lines: [] });
             await paymentScheduleService.createManual('d1', [
-                { label: ' Booking ', amount: 10, due_date: '2026-10-01', payment_mode: 'cheque' },
-                { label: 'Rest', amount: 90, due_date: '', payment_mode: null },
+                { label: ' Booking Advance ', amount: 10000, due_date: '2026-12-21', payment_mode: 'cash' },
             ]);
             expect(m.api.post).toHaveBeenCalledWith('/deals/d1/payment-schedule', { lines: [
-                { label: 'Booking', amount: 10, due_date: '2026-10-01', payment_mode: 'cheque' },
-                { label: 'Rest', amount: 90 },
+                { label: 'Booking Advance', type: 'fixed', value: 10000, trigger: 'fixed_date', date: '2026-12-21', payment_mode: 'cash' },
             ] });
+        });
+        it('Given an undated instalment with no mode / When posted / Then it is due on booking and blank optionals are dropped', async () => {
+            m.api.post.mockResolvedValueOnce({ schedule: null, lines: [] });
+            await paymentScheduleService.createManual('d1', [
+                { label: 'Rest', amount: 90, due_date: '', payment_mode: null },
+                { label: 'Rest2', amount: 5 },
+            ]);
+            expect(m.api.post).toHaveBeenCalledWith('/deals/d1/payment-schedule', { lines: [
+                { label: 'Rest', type: 'fixed', value: 90, trigger: 'booking' },
+                { label: 'Rest2', type: 'fixed', value: 5, trigger: 'booking' },
+            ] });
+        });
+        it('Given the body / When posted / Then it never carries the legacy amount or due_date keys the backend rejects', async () => {
+            m.api.post.mockResolvedValueOnce({ schedule: null, lines: [] });
+            await paymentScheduleService.createManual('d1', [{ label: 'A', amount: 1, due_date: '2026-12-31' }]);
+            const line = m.api.post.mock.calls.at(-1)![1].lines[0];
+            expect(line).not.toHaveProperty('amount');
+            expect(line).not.toHaveProperty('due_date');
+        });
+        const post = async (lines: any[]) => {
+            m.api.post.mockResolvedValueOnce({ schedule: null, lines: [] });
+            await paymentScheduleService.createManual('d1', lines);
+            return m.api.post.mock.calls.at(-1)![1].lines as any[];
+        };
+        it('Given several instalments, some dated and some not / When posted / Then order is kept and each gets its own trigger', async () => {
+            const out = await post([
+                { label: 'Deposit', amount: 100 },
+                { label: 'Slab 1', amount: 300, due_date: '2027-01-15' },
+                { label: 'Handover', amount: 600, due_date: '2027-06-30', payment_mode: 'cheque' },
+            ]);
+            expect(out.map((l) => [l.label, l.trigger, l.date])).toEqual([
+                ['Deposit', 'booking', undefined],
+                ['Slab 1', 'fixed_date', '2027-01-15'],
+                ['Handover', 'fixed_date', '2027-06-30'],
+            ]);
+            expect(out.every((l) => l.type === 'fixed')).toBe(true);
+            expect(out[2].payment_mode).toBe('cheque');
+        });
+        it('Given an undated line / When posted / Then no date key is sent at all', async () => {
+            const [line] = await post([{ label: 'A', amount: 1, due_date: null }]);
+            expect(line).not.toHaveProperty('date');
+            expect(line.trigger).toBe('booking');
+        });
+        it('Given a blank payment mode / When posted / Then the key is dropped', async () => {
+            const [a, b] = await post([{ label: 'A', amount: 1, payment_mode: null }, { label: 'B', amount: 1, payment_mode: '' as any }]);
+            expect(a).not.toHaveProperty('payment_mode');
+            expect(b).not.toHaveProperty('payment_mode');
+        });
+        it('Given a label with surrounding spaces / When posted / Then it is trimmed', async () => {
+            const [line] = await post([{ label: '   Final   ', amount: 1 }]);
+            expect(line.label).toBe('Final');
+        });
+        it.each([
+            ['decimal', 250.75],
+            ['zero', 0],
+            ['negative', -40],
+            ['string', '100' as any],
+        ])('Given a %s amount / When posted / Then value equals the amount unchanged (validation is the backend job)', async (_l, amount) => {
+            const [line] = await post([{ label: 'A', amount }]);
+            expect(line.value).toBe(amount);
+            expect(line.type).toBe('fixed');
+        });
+        it('Given a whitespace-only date / When posted / Then the line is treated as undated (booking), not fixed_date with a blank date', async () => {
+            const [line] = await post([{ label: 'A', amount: 1, due_date: '   ' }]);
+            expect(line.trigger).toBe('booking');
+            expect(line).not.toHaveProperty('date');
+        });
+        it('Given no lines / When posted / Then an empty lines array is sent', async () => {
+            expect(await post([])).toEqual([]);
+        });
+        it('Given the same input / When mapped with toBackendLine / Then the result equals what createManual posts', async () => {
+            const input = { label: ' X ', amount: 5, due_date: '2027-02-02', payment_mode: 'cash' as const };
+            expect((await post([input]))[0]).toEqual(toBackendLine(input));
         });
     });
     describe('When a line is edited or invoiced', () => {

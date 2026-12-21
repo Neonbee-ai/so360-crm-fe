@@ -39,6 +39,16 @@ export const dataSettingsPathFor = (entity: DlEntity) => `/settings/data/${datas
 
 export const NO_CUSTOM_FIELDS_MSG = 'No custom fields are configured yet. Add them in Data settings; ask an admin if you cannot open it.';
 
+/**
+ * Empty-state copy. The default panel keeps the generic wording; a panel that
+ * carries a distinct title (e.g. "Partner custom fields" next to the record's
+ * own set) names its section so two empty banners never read as duplicates.
+ */
+export const noCustomFieldsMsgFor = (title?: string) =>
+    title && title.trim() && title.trim().toLowerCase() !== 'custom fields'
+        ? `No ${title.trim().toLowerCase()} are configured yet. Add them in Data settings; ask an admin if you cannot open it.`
+        : NO_CUSTOM_FIELDS_MSG;
+
 export const VALIDATION_UNAVAILABLE_MSG = 'Custom field validation is unavailable right now. Please try again.';
 
 /**
@@ -74,7 +84,7 @@ export function DlCustomFieldsPanel({ entity, recordId, values, version, save, r
                     onClick: () => (onOpenDataSettings ? onOpenDataSettings() : window.location.assign(dataSettingsPathFor(entity))),
                 }}
             >
-                {NO_CUSTOM_FIELDS_MSG}
+                {noCustomFieldsMsgFor(title)}
             </Banner>
         );
     }
