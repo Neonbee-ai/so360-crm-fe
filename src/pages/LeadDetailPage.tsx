@@ -1456,6 +1456,7 @@ const LeadDetailPage = () => {
                         <div data-testid="lead-dl-custom-fields">
                             <DlCustomFieldsPanel
                                 entity="lead"
+                                title={isCustomerDetailRoute ? 'Customer custom fields' : undefined}
                                 recordId={lead.id}
                                 values={lead.dl_custom_fields}
                                 version={lead.custom_fields_version}
