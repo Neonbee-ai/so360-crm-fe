@@ -47,7 +47,7 @@ export default function SalesReviewsPage() {
   );
   const [newAnchor, setNewAnchor] = useState(() => {
     const now = new Date();
-    return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   });
 
   // `base_currency` is the field Core actually returns on business_settings.
@@ -170,7 +170,7 @@ export default function SalesReviewsPage() {
   const monthOptions = (() => {
     const now = new Date();
     return Array.from({ length: 12 }, (_, i) => {
-      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+      const d = new Date(Date.UTC(now.getFullYear(), now.getMonth() - i, 1));
       return {
         value: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`,
         label: d.toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
@@ -313,8 +313,8 @@ export default function SalesReviewsPage() {
               const now = new Date();
               setNewAnchor(
                 next === 'monthly'
-                  ? `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`
-                  : `${now.getUTCFullYear()}-Q${Math.floor(now.getUTCMonth() / 3) + 1}`,
+                  ? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+                  : `${now.getFullYear()}-Q${Math.floor(now.getMonth() / 3) + 1}`,
               );
             }}
             options={[
@@ -339,7 +339,7 @@ export default function SalesReviewsPage() {
               value={newAnchor}
               onChange={(e: any) => setNewAnchor(e.target.value)}
               options={(() => {
-                const y = new Date().getUTCFullYear();
+                const y = new Date().getFullYear();
                 return [y, y - 1].flatMap((year) =>
                   [1, 2, 3, 4].map((q) => ({ value: `${year}-Q${q}`, label: `${year} Q${q}` })),
                 );
