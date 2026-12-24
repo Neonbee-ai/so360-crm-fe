@@ -15,6 +15,9 @@ import {
   PeriodPicker,
   STATUS_TONE,
   attainmentProps,
+  isUnavailable,
+  daysLeftText,
+  TargetStatusBadge,
   formatPct,
   formatValue,
   isUnlinkedProfileError,
@@ -129,7 +132,7 @@ export default function MyTargetsPage() {
               {anyMetric.period_start} → {anyMetric.period_end}
             </span>
           )}
-          {anyMetric && <span>{anyMetric.days_remaining} days left</span>}
+          {anyMetric && <span>{daysLeftText(anyMetric.days_remaining, anyMetric.period_end)}</span>}
         </div>
         {anyMetric && (
           <div className="mt-3">
@@ -165,6 +168,7 @@ function MetricCard({
   slices: MetricEntry[];
   currency?: string;
 }) {
+  const unavailable = isUnavailable(metric);
   return (
     <Card title={metric.metric_name}>
 
@@ -177,24 +181,28 @@ function MetricCard({
         </span>
       </div>
 
-      <Progress {...attainmentProps(metric.actual, metric.target, metric.status)} />
+      {!unavailable && (
+        <Progress {...attainmentProps(metric.actual as number, metric.target, metric.status!)} />
+      )}
 
       <div className="mt-2 flex items-center justify-between">
-        <Badge tone={STATUS_TONE[metric.status]} dot>{statusText(metric.status, metric.status_label)}</Badge>
+        <TargetStatusBadge status={metric.status} label={metric.status_label} />
         <span className="text-xs text-fg-subtle">
-          {metric.remaining > 0
-            ? `${formatValue(metric.remaining, metric.unit, currency)} to go`
-            : 'target met'}
+          {metric.remaining === null || metric.remaining === undefined
+            ? '—'
+            : metric.remaining > 0
+              ? `${formatValue(metric.remaining, metric.unit, currency)} to go`
+              : 'target met'}
         </span>
       </div>
 
       <div className="mt-1 text-xs text-fg-muted">
-        {formatPct(metric.attainment)} achieved
-        {metric.projection.projectable &&
+        {unavailable ? '—' : `${formatPct(metric.attainment)} achieved`}
+        {metric.projection?.projectable &&
           metric.projection.projectedAttainment !== null && (
             <> · projected {formatPct(metric.projection.projectedAttainment)}</>
           )}
-        {!metric.projection.projectable && <> · too early to project</>}
+        {metric.projection && !metric.projection.projectable && <> · too early to project</>}
       </div>
 
       {slices.length > 0 && (
@@ -209,9 +217,9 @@ function MetricCard({
                     : `${formatValue(s.actual)} · tracked`}
                 </span>
               </div>
-              {s.target > 0 && (
+              {s.target > 0 && !isUnavailable(s) && (
                 <div className="mt-1">
-                  <Progress {...attainmentProps(s.actual, s.target, s.status)} size="sm" />
+                  <Progress {...attainmentProps(s.actual as number, s.target, s.status!)} size="sm" />
                 </div>
               )}
             </div>

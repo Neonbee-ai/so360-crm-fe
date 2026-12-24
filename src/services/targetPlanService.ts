@@ -70,15 +70,20 @@ export interface MetricEntry {
   kind: string;
   dimension_key?: string | null;
   dimension_value?: string | null;
-  actual: number;
+  /**
+   * `null` (not 0) when the metric could not be read: actual, remaining,
+   * attainment, status and projection are all null together. A metric that is
+   * really zero still returns 0.
+   */
+  actual: number | null;
   target: number;
-  remaining: number;
-  attainment: number;
-  status: TargetStatus;
-  status_label: string;
+  remaining: number | null;
+  attainment: number | null;
+  status: TargetStatus | null;
+  status_label: string | null;
   elapsed_fraction: number;
-  days_remaining: number;
-  projection: Projection;
+  days_remaining: number | null;
+  projection: Projection | null;
   period_start: string;
   period_end: string;
 }
@@ -86,7 +91,7 @@ export interface MetricEntry {
 export interface TrendPoint {
   period_start: string;
   period_end: string;
-  actual: number;
+  actual: number | null;
   target_value: number;
   attainment: number | null;
   plan_changed?: boolean;
@@ -108,11 +113,12 @@ export interface Overview {
     target_line_id: string;
     metric_name: string;
     dimension_value?: string | null;
-    actual: number;
+    actual: number | null;
     target: number;
-    gap: number;
-    days_remaining: number;
-    status: { status: TargetStatus };
+    gap: number | null;
+    days_remaining: number | null;
+    period_end?: string | null;
+    status: { status: TargetStatus | null } | null;
   }>;
 }
 

@@ -10,7 +10,6 @@ import {
   UNLINKED_PROFILE_MESSAGE,
   isUnlinkedPayload,
   LoadingState,
-  STATUS_TONE,
   STATUS_LEGEND,
   trendDelta,
   trendSparkline,
@@ -18,6 +17,10 @@ import {
   formatPct,
   formatValue,
   statusText,
+  statusTone,
+  isUnavailable,
+  daysLeftText,
+  TargetStatusBadge,
 } from './targetUi';
 import { DashboardPageTemplate, Badge, Progress, Card, CountUp, Grid, GridItem, Sparkline, TrendIndicator, StatusLegend } from '@so360/design-system';
 
@@ -91,7 +94,7 @@ export default function TargetsOverviewPage() {
       meta={(
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-subtle">
           <span>{plan?.name}</span>
-          {h && <span>{h.days_remaining} days left</span>}
+          {h && <span>{daysLeftText(h.days_remaining, h.period_end)}</span>}
           {plan?.linked_goal_id && (
             <span className="text-info">Linked goal ↗</span>
           )}
@@ -128,9 +131,11 @@ export default function TargetsOverviewPage() {
                   of {formatValue(h.target, h.unit, currency)}
                 </span>
               </div>
-              <Progress {...attainmentProps(h.actual, h.target, h.status)} />
+              {!isUnavailable(h) && (
+                <Progress {...attainmentProps(h.actual as number, h.target, h.status!)} />
+              )}
               <div className="mt-2">
-                <Badge tone={STATUS_TONE[h.status]} dot>{statusText(h.status, h.status_label)}</Badge>
+                <TargetStatusBadge status={h.status} label={h.status_label} />
               </div>
               <StatusLegend className="mt-2" items={STATUS_LEGEND} />
             </div>
@@ -138,13 +143,15 @@ export default function TargetsOverviewPage() {
             <div className="border-t border-line pt-3">
               <div className="flex items-baseline justify-between">
                 <span className="text-xs text-fg-subtle">Projected close</span>
-                {h.projection.projectable && (
+                {h.projection?.projectable && (
                   <span className="text-xs text-fg-subtle">
                     {formatPct(h.projection.projectedAttainment)}
                   </span>
                 )}
               </div>
-              {h.projection.projectable ? (
+              {!h.projection ? (
+                <div className="mt-1 text-sm text-fg-muted">—</div>
+              ) : h.projection.projectable ? (
                 <>
                   <div className="mt-1 flex items-baseline gap-2">
                     <span className="text-lg font-medium text-fg">
@@ -169,7 +176,7 @@ export default function TargetsOverviewPage() {
                   </div>
                   {h.projection.projectedStatus && (
                     <div className="mt-2">
-                      <Badge tone={STATUS_TONE[h.projection.projectedStatus]} dot>{statusText(h.projection.projectedStatus)}</Badge>
+                      <Badge tone={statusTone(h.projection.projectedStatus)} dot>{statusText(h.projection.projectedStatus)}</Badge>
                     </div>
                   )}
                 </>
@@ -226,7 +233,7 @@ export default function TargetsOverviewPage() {
                 className="flex items-center justify-between gap-4 text-sm"
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <Badge tone={STATUS_TONE[n.status.status]} dot />
+                  <Badge tone={statusTone(n.status?.status)} dot />
                   <span className="text-fg truncate">
                     {n.metric_name}
                     {n.dimension_value ? ` · ${n.dimension_value}` : ''}
@@ -236,7 +243,13 @@ export default function TargetsOverviewPage() {
                   <span>
                     {formatValue(n.actual)} of {formatValue(n.target)}
                   </span>
-                  <span>{n.days_remaining} days left</span>
+                  <span>
+                    {daysLeftText(
+                      n.days_remaining,
+                      n.period_end ??
+                        data.metrics.find((m) => m.target_line_id === n.target_line_id)?.period_end,
+                    )}
+                  </span>
                 </div>
               </div>
             ))}
@@ -256,7 +269,11 @@ export default function TargetsOverviewPage() {
                 <span className="text-fg-subtle">
                   {formatPct(m.attainment)}
                 </span>
-                <Badge tone={STATUS_TONE[m.status]} dot />
+                {m.status ? (
+                  <Badge tone={statusTone(m.status)} dot />
+                ) : (
+                  <TargetStatusBadge status={null} />
+                )}
               </div>
             ))}
         </div>

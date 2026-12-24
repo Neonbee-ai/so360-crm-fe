@@ -1,5 +1,5 @@
 import React from 'react';
-import { EmptyState as DsEmptyState, DatePicker, Button, Skeleton, Alert, type BadgeTone, type Person } from '@so360/design-system';
+import { EmptyState as DsEmptyState, DatePicker, Button, Skeleton, Alert, Badge, type BadgeTone, type Person } from '@so360/design-system';
 import { AlertCircle, Inbox, UserX } from 'lucide-react';
 import type { TargetStatus, TrendPoint } from '../../services/targetPlanService';
 
@@ -30,8 +30,61 @@ const PROGRESS_TONE: Record<TargetStatus, 'success' | 'warning' | 'danger' | 'br
 };
 
 /** Default chip text for a status when the API supplies no label. */
-export function statusText(status: TargetStatus, label?: string): string {
+export function statusText(status: TargetStatus, label?: string | null): string {
   return label ?? status.replace('_', ' ');
+}
+
+/** Badge tone for a status; `null` (metric unavailable) is neutral, never a success tone. */
+export function statusTone(status: TargetStatus | null | undefined): BadgeTone {
+  return status ? STATUS_TONE[status] : 'neutral';
+}
+
+/**
+ * True when the backend could not read a metric (actual/status come back
+ * `null`). That is different from a real zero, which still returns 0.
+ */
+export function isUnavailable(
+  m: { actual?: number | null; status?: TargetStatus | null } | null | undefined,
+): boolean {
+  return !m || m.actual === null || m.actual === undefined || !m.status;
+}
+
+/** Status chip, or a neutral "Unavailable" chip when the status is null. */
+export function TargetStatusBadge({
+  status,
+  label,
+  dot = true,
+}: {
+  status: TargetStatus | null | undefined;
+  label?: string | null;
+  dot?: boolean;
+}) {
+  if (!status) return <Badge tone="neutral">Unavailable</Badge>;
+  return (
+    <Badge tone={STATUS_TONE[status]} dot={dot}>
+      {statusText(status, label)}
+    </Badge>
+  );
+}
+
+/**
+ * "N days left" from the API value, else derived from the period end (local
+ * calendar day), else "—". Never blank.
+ */
+export function daysLeftText(
+  daysRemaining: number | null | undefined,
+  periodEnd?: string | null,
+): string {
+  let days = daysRemaining;
+  if (days === null || days === undefined || !Number.isFinite(days)) {
+    const m = periodEnd ? /^(\d{4})-(\d{2})-(\d{2})/.exec(periodEnd) : null;
+    if (!m) return '—';
+    const now = new Date();
+    const end = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    days = Math.max(0, Math.round((end - today) / 86400000));
+  }
+  return `${days} days left`;
 }
 
 /**
