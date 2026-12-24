@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useShellBridge } from '@so360/shell-context';
 import { targetPlanService } from '../../services/targetPlanService';
+import { toDateInputValue } from '../../utils/datetime';
 import {
   AsOfBanner,
   EmptyState,
@@ -8,8 +9,10 @@ import {
   LoadingState,
   PeriodPicker,
   PersonName,
-  STATUS_TONE,
+  statusTone,
   attainmentProps,
+  isUnavailable,
+  TargetStatusBadge,
   formatPct,
   formatValue,
   isUnlinkedProfileError,
@@ -54,7 +57,7 @@ export default function TeamTargetsPage() {
       // The plan list is filtered by the SAME date the scorecard is read
       // for, or a past period would list today's active plans beside that
       // period's numbers.
-      const today = asOf || new Date().toISOString().slice(0, 10);
+      const today = asOf || toDateInputValue(new Date());
       const plans = await targetPlanService.listPlans({
         status: 'active',
         active_on: today,
@@ -114,8 +117,12 @@ export default function TeamTargetsPage() {
     { key: 'person', header: 'Person', render: (r) => <PersonName id={r.person_id} /> },
     { key: 'metric', header: 'Metric', render: (r) => <span className="text-fg-subtle">{r.metric_name ?? '—'}</span> },
     { key: 'target', header: 'Target', align: 'right', sortable: true, sortValue: (r) => r.target ?? 0, render: (r) => <span className="text-fg-subtle">{formatValue(r.target, 'currency', currency)}</span> },
-    { key: 'actual', header: 'Actual', align: 'right', sortable: true, sortValue: (r) => r.actual ?? 0, render: (r) => <span className="text-fg-subtle">{formatValue(r.actual, 'currency', currency)}</span> },
-    { key: 'achievement', header: 'Achievement', sortable: true, sortValue: (r) => r.attainment ?? 0, render: (r) => (
+    { key: 'actual', header: 'Actual', align: 'right', sortable: true, sortValue: (r) => r.actual ?? null, render: (r) => <span className="text-fg-subtle">{formatValue(r.actual, 'currency', currency)}</span> },
+    { key: 'achievement', header: 'Achievement', sortable: true, sortValue: (r) => r.attainment ?? null, render: (r) => !r.metric_name ? (
+      <span className="text-xs text-fg-subtle">—</span>
+    ) : isUnavailable({ actual: r.actual, status: r.status ?? 'on_track' }) ? (
+      <TargetStatusBadge status={null} />
+    ) : (
       <div className="flex items-center gap-nb-2">
         <div className="w-24">
           <Progress {...attainmentProps(r.actual, r.target, r.status ?? 'on_track')} size="sm" />
@@ -124,7 +131,7 @@ export default function TeamTargetsPage() {
       </div>
     ) },
     { key: 'projected', header: 'Projected', render: (r) => <span className="text-xs text-fg-subtle">{r.projection?.projectable ? formatPct(r.projection.projectedAttainment) : '—'}</span> },
-    { key: 'status', header: 'Status', render: (r) => r.status ? <Badge tone={STATUS_TONE[r.status as keyof typeof STATUS_TONE]} dot>{statusText(r.status, r.status_label)}</Badge> : <span className="text-xs text-fg-muted">—</span> },
+    { key: 'status', header: 'Status', render: (r) => !r.metric_name ? <span className="text-xs text-fg-subtle">—</span> : r.status ? <Badge tone={statusTone(r.status)} dot>{statusText(r.status, r.status_label)}</Badge> : <TargetStatusBadge status={null} /> },
   ];
 
   if (loading) {
@@ -160,12 +167,18 @@ export default function TeamTargetsPage() {
     <Grid>
       {totals && (
         <GridItem span={6}>
+          {isUnavailable({ actual: totals.actual, status: 'on_track' }) ? (
+            <div className="text-sm text-fg-muted">
+              Team total — <TargetStatusBadge status={null} />
+            </div>
+          ) : (
           <Progress
             {...attainmentProps(totals.actual, totals.target,
               (totals.attainment ?? 0) >= 1 ? 'achieved' : 'on_track')}
             size="sm"
             label={`${formatValue(totals.actual, 'currency', currency)} of ${formatValue(totals.target, 'currency', currency)} · ${formatPct(totals.attainment)}`}
           />
+          )}
         </GridItem>
       )}
 
@@ -212,9 +225,11 @@ export default function TeamTargetsPage() {
                         {formatPct(m.attainment)}
                       </span>
                     </div>
-                    <div className="mt-1">
-                      <Progress {...attainmentProps(m.actual, m.target, m.status)} size="sm" />
-                    </div>
+                    {!isUnavailable(m) && (
+                      <div className="mt-1">
+                        <Progress {...attainmentProps(m.actual, m.target, m.status)} size="sm" />
+                      </div>
+                    )}
                   </div>
                 ))}
             </div>

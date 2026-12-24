@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useShellBridge } from '@so360/shell-context';
 import { targetPlanService } from '../../services/targetPlanService';
 import { salesTargetService } from '../../services/salesTargetService';
+import { toDateInputValue } from '../../utils/datetime';
 import {
   EmptyState,
   ErrorState,
@@ -44,6 +45,8 @@ export default function CompensationPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Retry must re-run the request that failed, not always the rules load.
+  const [calcFailed, setCalcFailed] = useState(false);
   const [taskTypes, setTaskTypes] = useState<any[]>([]);
   const [showRuleForm, setShowRuleForm] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -96,6 +99,8 @@ export default function CompensationPage() {
 
   const load = useCallback(() => {
     setLoading(true);
+    setError(null);
+    setCalcFailed(false);
     targetPlanService
       .listIncentiveRules()
       .then(setRules)
@@ -110,14 +115,18 @@ export default function CompensationPage() {
     const now = new Date();
     const first = new Date(now.getFullYear(), now.getMonth(), 1);
     const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-    setPeriodStart(first.toISOString().slice(0, 10));
-    setPeriodEnd(last.toISOString().slice(0, 10));
+    // Local calendar parts: toISOString() converts to UTC and shifts the
+    // boundary a day for anyone east of UTC (1 Aug local = 31 Jul UTC).
+    setPeriodStart(toDateInputValue(first));
+    setPeriodEnd(toDateInputValue(last));
   }, [load]);
 
   const calculate = async () => {
     if (!personId || !periodStart || !periodEnd) return;
     setBusy(true);
     setError(null);
+    setCalcFailed(false);
+    setCalc(null);
     try {
       setCalc(
         await targetPlanService.calculateIncentives(
@@ -128,6 +137,7 @@ export default function CompensationPage() {
       );
     } catch (e: any) {
       setError(e.message);
+      setCalcFailed(true);
     } finally {
       setBusy(false);
     }
@@ -194,7 +204,7 @@ export default function CompensationPage() {
     >
     <div className="space-y-5">
 
-      {error && !loading && <ErrorState error={error} onRetry={load} />}
+      {error && !loading && <ErrorState error={error} onRetry={calcFailed ? calculate : load} />}
 
       {calc && (
         <Card title="Incentive summary">
