@@ -86,27 +86,28 @@ describe('Feature: Targets overview with an unreadable metric', () => {
   it('Given every derived field is null / When the page renders / Then it does not crash and shows the headline name', async () => {
     svc.myOverview.mockResolvedValue(overviewOf(metric(UNREADABLE)));
     render(<TargetsOverviewPage />);
-    expect(await screen.findByText('Revenue')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Revenue' })).toBeTruthy();
   });
 
   it('Given an unreadable headline / When the page renders / Then it shows "—" and an "Unavailable" badge', async () => {
     svc.myOverview.mockResolvedValue(overviewOf(metric(UNREADABLE)));
     render(<TargetsOverviewPage />);
-    expect(await screen.findByText('Unavailable')).toBeTruthy();
+    // Once in the headline card, once in the "All metrics" list.
+    expect(await screen.findAllByText('Unavailable')).toHaveLength(2);
     expect(screen.getAllByText('—').length).toBeGreaterThan(0);
   });
 
   it('Given an unreadable headline / When the page renders / Then there is no attainment progress bar', async () => {
     svc.myOverview.mockResolvedValue(overviewOf(metric(UNREADABLE)));
     render(<TargetsOverviewPage />);
-    await screen.findByText('Unavailable');
+    await screen.findAllByText('Unavailable');
     expect(screen.queryAllByRole('progressbar')).toHaveLength(0);
   });
 
   it('Given a real zero / When the page renders / Then it shows 0, its status, a progress bar and no "Unavailable"', async () => {
     svc.myOverview.mockResolvedValue(overviewOf(ZERO));
     render(<TargetsOverviewPage />);
-    await screen.findByText('Revenue');
+    await screen.findByRole('heading', { name: 'Revenue' });
     expect(screen.getAllByText('0').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Behind').length).toBeGreaterThan(0);
     expect(screen.queryByText('Unavailable')).toBeNull();
@@ -116,7 +117,7 @@ describe('Feature: Targets overview with an unreadable metric', () => {
   it('Given elapsed_fraction is null / When the page renders / Then "Period elapsed" is not shown', async () => {
     svc.myOverview.mockResolvedValue(overviewOf(metric({ elapsed_fraction: null })));
     render(<TargetsOverviewPage />);
-    await screen.findByText('Revenue');
+    await screen.findByRole('heading', { name: 'Revenue' });
     expect(screen.queryByText(/Period elapsed/)).toBeNull();
   });
 
