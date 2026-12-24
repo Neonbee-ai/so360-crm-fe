@@ -102,7 +102,7 @@ export default function TargetsOverviewPage() {
       )}
     >
     <Grid>
-      {h && (
+      {h && h.elapsed_fraction != null && (
         <GridItem span={6}>
           <Progress
             value={Math.min(Math.max(h.elapsed_fraction, 0), 1) * 100}

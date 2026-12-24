@@ -81,7 +81,8 @@ export interface MetricEntry {
   attainment: number | null;
   status: TargetStatus | null;
   status_label: string | null;
-  elapsed_fraction: number;
+  /** `null` when the period progress is unknown; hide the bar, never show 0%. */
+  elapsed_fraction: number | null;
   days_remaining: number | null;
   projection: Projection | null;
   period_start: string;

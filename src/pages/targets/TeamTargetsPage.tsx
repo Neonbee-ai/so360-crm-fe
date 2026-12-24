@@ -118,7 +118,9 @@ export default function TeamTargetsPage() {
     { key: 'metric', header: 'Metric', render: (r) => <span className="text-fg-subtle">{r.metric_name ?? '—'}</span> },
     { key: 'target', header: 'Target', align: 'right', sortable: true, sortValue: (r) => r.target ?? 0, render: (r) => <span className="text-fg-subtle">{formatValue(r.target, 'currency', currency)}</span> },
     { key: 'actual', header: 'Actual', align: 'right', sortable: true, sortValue: (r) => r.actual ?? null, render: (r) => <span className="text-fg-subtle">{formatValue(r.actual, 'currency', currency)}</span> },
-    { key: 'achievement', header: 'Achievement', sortable: true, sortValue: (r) => r.attainment ?? null, render: (r) => isUnavailable({ actual: r.actual, status: r.status ?? 'on_track' }) ? (
+    { key: 'achievement', header: 'Achievement', sortable: true, sortValue: (r) => r.attainment ?? null, render: (r) => !r.metric_name ? (
+      <span className="text-xs text-fg-subtle">—</span>
+    ) : isUnavailable({ actual: r.actual, status: r.status ?? 'on_track' }) ? (
       <TargetStatusBadge status={null} />
     ) : (
       <div className="flex items-center gap-nb-2">
@@ -129,7 +131,7 @@ export default function TeamTargetsPage() {
       </div>
     ) },
     { key: 'projected', header: 'Projected', render: (r) => <span className="text-xs text-fg-subtle">{r.projection?.projectable ? formatPct(r.projection.projectedAttainment) : '—'}</span> },
-    { key: 'status', header: 'Status', render: (r) => r.status ? <Badge tone={statusTone(r.status)} dot>{statusText(r.status, r.status_label)}</Badge> : <TargetStatusBadge status={null} /> },
+    { key: 'status', header: 'Status', render: (r) => !r.metric_name ? <span className="text-xs text-fg-subtle">—</span> : r.status ? <Badge tone={statusTone(r.status)} dot>{statusText(r.status, r.status_label)}</Badge> : <TargetStatusBadge status={null} /> },
   ];
 
   if (loading) {

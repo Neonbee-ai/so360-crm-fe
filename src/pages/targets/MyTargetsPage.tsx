@@ -134,7 +134,7 @@ export default function MyTargetsPage() {
           )}
           {anyMetric && <span>{daysLeftText(anyMetric.days_remaining, anyMetric.period_end)}</span>}
         </div>
-        {anyMetric && (
+        {anyMetric && anyMetric.elapsed_fraction != null && (
           <div className="mt-3">
             <Progress value={Math.min(Math.max(anyMetric.elapsed_fraction, 0), 1) * 100} size="sm" label="Period elapsed" showValue />
           </div>
